@@ -162,12 +162,14 @@
   import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
   import { getFirestore, doc, collection, onSnapshot, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-  // 請在部署前填入 Firebase Console > Project settings > Your apps 的設定值。
+  // Dedicated Firebase project: rt-ward-assignment-v2
   const firebaseConfig = {
-    apiKey: "REPLACE_WITH_V2_FIREBASE_API_KEY",
-    authDomain: "REPLACE_WITH_V2_FIREBASE_AUTH_DOMAIN",
-    projectId: "REPLACE_WITH_V2_FIREBASE_PROJECT_ID",
-    appId: "REPLACE_WITH_V2_FIREBASE_APP_ID"
+    apiKey: "AIzaSyCk3KAet_A8t7U71p5matihULjrx2H6u78",
+    authDomain: "rt-ward-assignment-v2.firebaseapp.com",
+    projectId: "rt-ward-assignment-v2",
+    storageBucket: "rt-ward-assignment-v2.firebasestorage.app",
+    messagingSenderId: "889607150284",
+    appId: "1:889607150284:web:c4e81ff2ca59f6cd928069"
   };
 
   // Front-end visibility only. Firestore Security Rules remain the actual authorization boundary.
