@@ -47,10 +47,10 @@
     <button class="secondary" id="adminToggle">管理者登入</button>
   </div>
   <section class="cards" id="areaCards" aria-live="polite">
-    <article class="card area-w1"><h2>W1</h2><div class="floors">14F</div><div class="empty">讀取配置中…</div></article>
-    <article class="card area-w2"><h2>W2</h2><div class="floors">7F、8F、9F</div><div class="empty">讀取配置中…</div></article>
-    <article class="card area-w3"><h2>W3</h2><div class="floors">5F、6F、11F、13F</div><div class="empty">讀取配置中…</div></article>
-    <article class="card area-w4"><h2>W4</h2><div class="floors">西址、12F、15F</div><div class="empty">讀取配置中…</div></article>
+    <article class="card"><h2>W1</h2><div class="floors">14F</div><div class="empty">讀取配置中…</div></article>
+    <article class="card"><h2>W2</h2><div class="floors">7F、8F、9F</div><div class="empty">讀取配置中…</div></article>
+    <article class="card"><h2>W3</h2><div class="floors">5F、6F、11F、13F</div><div class="empty">讀取配置中…</div></article>
+    <article class="card"><h2>W4</h2><div class="floors">西址、12F、15F</div><div class="empty">讀取配置中…</div></article>
   </section>
 
   <section class="admin hidden" id="adminPanel">
@@ -162,7 +162,7 @@
   import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
   import { getFirestore, doc, collection, onSnapshot, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-  // Dedicated Firebase project: rt-ward-assignment-v2
+  // 請在部署前填入 Firebase Console > Project settings > Your apps 的設定值。
   const firebaseConfig = {
     apiKey: "AIzaSyCk3KAet_A8t7U71p5matihULjrx2H6u78",
     authDomain: "rt-ward-assignment-v2.firebaseapp.com",
