@@ -1,19 +1,19 @@
 # RT Ward Assignment V2
 
-獨立 V2 專案。舊版 Repository 與 Firebase Project 不會被修改。
+獨立 V2 專案。與舊版 GitHub Repository 及舊 Firebase Project 分離。
 
-## 狀態
-- 已匯入 V2 開發分支的 Firebase 前端程式碼。
-- `index.html` 的 Firebase 設定已清空為 V2 placeholders，避免連接舊 Firebase。
-- Firestore Rules 目前只是草案，尚未通過完整 schema/security review，不可發布。
-- GitHub Pages 尚未啟用。
+## 目前狀態
+- V2 前端 `index.html` 已連接獨立 Firebase Project：`rt-ward-assignment-v2`。
+- Firebase Authentication 已啟用 Google 登入。
+- Authorized domains 已加入 `ggni13-beep.github.io`。
+- Firestore Standard（default）資料庫已建立，位置為 `asia-east1`。
+- Firestore 目前維持預設拒絕讀寫規則；尚未部署 V2 Rules 草案。
+- GitHub Pages 尚未啟用，尚無可用的 V2 網頁測試網址。
 
 ## 啟用前必做
-1. 建立獨立 Firebase Project（Spark）。
-2. 啟用 Google Authentication，並將 GitHub Pages 網域加入 Authorized domains。
-3. 建立 Web App，將新 Project 的 Firebase config 填入 `index.html`。
-4. 逐項核對前端實際讀寫欄位與 `firestore.rules.v2.draft`，修正後再部署 Rules。
-5. 在新 Firebase 中初始化 areas/floors 等資料。
-6. 設定 GitHub Pages 並驗收公開讀取、管理者登入及所有寫入權限。
+1. 完成 `firestore.rules.v2.draft` 與前端 schema 的逐欄位核對，修正並測試 Rules。
+2. 在新 Firebase Firestore 建立必要初始資料（areas 等）。
+3. 在 GitHub Settings → Pages 設定部署來源，然後部署 `main`。
+4. 驗收公開讀取、Google 管理者登入及各項管理寫入權限。
 
-**重要：** 不要把舊 Firebase 的設定值貼回本專案，也不要在 Rules 未審核前開放正式資料寫入。
+**安全界線：** 不要把舊 Firebase 設定值貼回本專案；Rules 未審核前不要開放資料讀寫；不要合併到舊 Repository。
