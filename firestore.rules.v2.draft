@@ -84,7 +84,7 @@ service cloud.firestore {
     // Legacy W1-W4 floors arrays remain readable for compatibility.
     // New floor records are stored in /floors.
     match /areas/{areaId} {
-      allow read: if ( !('active' in resource.data) || resource.data.active == true );
+      allow read: if isAdmin() || (!('active' in resource.data) || resource.data.active == true );
       allow create: if isAdmin() &&
         request.resource.data.keys().hasOnly([
           'area_code','area_name','active','sort_order','staff_codes',
@@ -218,26 +218,33 @@ service cloud.firestore {
     // A separate sanitized /publicSupportStatus collection is used by public UI.
     match /supportRequests/{requestId} {
       allow read: if isAdmin();
-      allow create, update: if isAdmin() &&
-        request.resource.data.keys().hasOnly([
+      function validSupportRequest(data) {
+        return data.keys().hasOnly([
           'area_id','source_area_id','date','status','reason','requested_by',
           'support_staff_codes','created_at','updated_at','updated_by'
         ]) &&
-        request.resource.data.keys().hasAll([
+        data.keys().hasAll([
           'area_id','source_area_id','date','status','reason','requested_by',
           'support_staff_codes','updated_by'
         ]) &&
-        request.resource.data.area_id is string &&
-        request.resource.data.area_id.size() > 0 &&
-        request.resource.data.source_area_id is string &&
-        request.resource.data.source_area_id.size() <= 80 &&
-        validDate(request.resource.data.date) &&
-        request.resource.data.status in ['requested','assigned','closed'] &&
-        request.resource.data.reason is string &&
-        request.resource.data.reason.size() <= 300 &&
-        request.resource.data.requested_by == request.auth.uid &&
-        validCodeList(request.resource.data.support_staff_codes, 20) &&
-        validUpdatedBy(request.resource.data);
+        data.area_id is string &&
+        data.area_id.size() > 0 &&
+        data.source_area_id is string &&
+        data.source_area_id.size() <= 80 &&
+        validDate(data.date) &&
+        data.status in ['requested','assigned','closed'] &&
+        data.reason is string &&
+        data.reason.size() <= 300 &&
+        data.requested_by is string &&
+        validCodeList(data.support_staff_codes, 20) &&
+        validUpdatedBy(data);
+      }
+      allow create: if isAdmin() &&
+        validSupportRequest(request.resource.data) &&
+        request.resource.data.requested_by == request.auth.uid;
+      allow update: if isAdmin() &&
+        validSupportRequest(request.resource.data) &&
+        request.resource.data.requested_by == resource.data.requested_by;
       allow delete: if false;
     }
 
