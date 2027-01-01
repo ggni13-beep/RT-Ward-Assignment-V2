@@ -203,21 +203,24 @@ export const RTWardFirebase = Object.freeze({
 
   async getAreas({ includeInactive = false } = {}) {
     const source = collection(db, "areas");
-    const canReadInactive = includeInactive && this.isAdmin();
-    const snapshot = await getDocs(canReadInactive ? source : query(source, where("active", "==", true)));
+    // Admins read the full collection so legacy documents without an active
+    // field remain visible; mapArea treats missing active as enabled.
+    // Non-admin reads stay constrained to active documents by the Rules.
+    const snapshot = await getDocs(this.isAdmin() ? source : query(source, where("active", "==", true)));
     return snapshot.docs
       .map(mapArea)
-      .filter(area => includeInactive || area.active)
+      .filter(area => includeInactive && this.isAdmin() ? true : area.active)
       .sort((a, b) => a.sortOrder - b.sortOrder || a.code.localeCompare(b.code));
   },
 
   async getFloors({ includeInactive = false } = {}) {
     const source = collection(db, "floors");
-    const canReadInactive = includeInactive && this.isAdmin();
-    const snapshot = await getDocs(canReadInactive ? source : query(source, where("active", "==", true)));
+    // Same legacy compatibility as areas: admins can read all and filter
+    // client-side, while non-admins only query active floor documents.
+    const snapshot = await getDocs(this.isAdmin() ? source : query(source, where("active", "==", true)));
     return snapshot.docs
       .map(mapFloor)
-      .filter(floor => includeInactive || floor.active)
+      .filter(floor => includeInactive && this.isAdmin() ? true : floor.active)
       .sort((a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label));
   },
 
