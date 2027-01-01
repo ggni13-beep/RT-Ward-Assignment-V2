@@ -95,8 +95,7 @@ service cloud.firestore {
       allow create: if isAdmin() &&
         request.resource.data.keys().hasOnly([
           'area_code','area_name','active','sort_order','staff_codes',
-          'floors','support_staff_codes','lead_code','color',
-          'created_at','updated_at','updated_by'
+          'floors','support_staff_codes','lead_code','color','created_at','updated_at','updated_by'
         ]) &&
         request.resource.data.keys().hasAll([
           'area_code','area_name','active','sort_order','staff_codes'
@@ -127,8 +126,7 @@ service cloud.firestore {
       allow update: if isAdmin() &&
         request.resource.data.keys().hasOnly([
           'area_code','area_name','active','sort_order','staff_codes',
-          'floors','support_staff_codes','lead_code','color',
-          'created_at','updated_at','updated_by'
+          'floors','support_staff_codes','lead_code','color','created_at','updated_at','updated_by'
         ]) &&
         request.resource.data.keys().hasAll([
           'area_code','area_name','active','sort_order','staff_codes'
@@ -328,8 +326,7 @@ service cloud.firestore {
       allow update: if isAdmin() &&
         request.resource.data.keys().hasOnly([
           'area_code','area_name','active','sort_order','staff_codes',
-          'floors','support_staff_codes','lead_code','color',
-          'created_at','updated_at','updated_by'
+          'floors','support_staff_codes','lead_code','color','created_at','updated_at','updated_by'
         ]) &&
         request.resource.data.keys().hasAll([
           'area_code','area_name','active','sort_order','staff_codes'
