@@ -7,7 +7,7 @@ service cloud.firestore {
       return signedIn() && (
         (request.auth.token.email_verified == true && request.auth.token.email in [
           'yamaymama@gmail.com','white19880212@gmail.com','a0903333627@gmail.com',
-          'e117090033@gmail.com','willmot0505@gmail.com','ntuhrtebook@gmail.com'
+          'e117090033@gmail.com','willmot0505@gmail.com','ntuhrtebook@gmail.com','ggni13@gmail.com'
         ]) || (
           exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
           get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.enabled == true
