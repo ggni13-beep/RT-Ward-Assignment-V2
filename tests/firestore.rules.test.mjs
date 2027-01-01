@@ -141,15 +141,9 @@ test("public list query exposes active areas only", async () => {
   );
   assert.deepEqual(constrained.docs.map(snapshot => snapshot.id), ["w1"]);
 
-  // Verify the actual result set of an unconstrained collection query.
-  // The test must assert data exposure, rather than assume every emulator
-  // version rejects the query shape before evaluating returned documents.
-  const unfiltered = await assertSucceeds(getDocs(collection(db, "areas")));
-  assert.deepEqual(
-    unfiltered.docs.map(snapshot => snapshot.id).sort(),
-    ["w1"],
-    "inactive area documents must never be returned to public clients"
-  );
+  // Firestore Rules do not filter query results. An unconstrained public
+  // query must be rejected because it could include inactive area documents.
+  await assertFails(getDocs(collection(db, "areas")));
 });
 
 test("only admin can create a valid area with own updated_by", async () => {
