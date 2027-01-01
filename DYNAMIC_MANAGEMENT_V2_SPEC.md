@@ -39,7 +39,7 @@ Firestore `floors/{floorId}`：
 - `sort_order`: number
 - `created_at`, `updated_at`, `updated_by`
 
-可新增、編輯、排序、移動至其他區域、停用。樓層異動不得寫入或覆蓋 areas.staff_codes。舊資料的 floors array 先作相容顯示，經管理者確認後才逐筆遷移到 floors collection。每個區域獨立以 `floors_migrated` 控制相容讀取：false 或欄位缺漏時繼續讀取舊 array；true 時完全停止讀取該區域舊 array。設為 true 前，必須確認該區域所有樓層（包含停用樓層）均已在 `/floors` 建立對應文件並核對狀態；舊 array 不因此刪除。
+可新增、編輯、排序、移動至其他區域、停用。樓層異動不得寫入或覆蓋 areas.staff_codes。舊資料的 floors array 先作相容顯示，經管理者確認後才逐筆遷移到 floors collection。每個區域獨立以 `floors_migrated` 控制相容讀取：false 或欄位缺漏時繼續讀取舊 array；true 時完全停止讀取該區域舊 array。設為 true 前，必須確認該區域所有樓層（包含停用樓層）均已在 `/floors` 建立對應文件並核對狀態；舊 array 不因此刪除。Adapter 提供管理者限定的唯讀 `checkAreaFloorMigration(areaId)` 預檢，檢查缺漏、重複及狀態不一致；預檢不寫入資料、不自動遷移，也不會自行設定 `floors_migrated`。
 
 ## 3. 查房排程及當日提醒
 Firestore `roundSchedules/{scheduleId}`：
