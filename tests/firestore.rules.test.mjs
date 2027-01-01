@@ -159,6 +159,27 @@ test("only admin can create a valid area with own updated_by", async () => {
   await assertFails(setDoc(doc(regularDb(), "areas/w6"), { ...payload, updated_by: regularUid }));
 });
 
+test("area accepts lead_code and hex color, and rejects invalid values", async () => {
+  const db = adminDb();
+  const base = {
+    area_code: "W8",
+    area_name: "W8",
+    active: true,
+    sort_order: 8,
+    staff_codes: ["A"],
+    lead_code: "A",
+    color: "#A1b2C3",
+    updated_by: adminUid
+  };
+  await assertSucceeds(setDoc(doc(db, "areas/area-style-valid"), base));
+  await assertFails(setDoc(doc(db, "areas/area-style-bad-color"), {
+    ...base, color: "red"
+  }));
+  await assertFails(setDoc(doc(db, "areas/area-style-bad-lead"), {
+    ...base, lead_code: 123
+  }));
+});
+
 test("area rejects non-string staff codes", async () => {
   const payload = {
     area_code: "W6",
