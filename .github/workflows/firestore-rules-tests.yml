@@ -1,4 +1,5 @@
 name: Firestore Rules Tests
+# Re-run validation after public area query test correction.
 
 on:
   push:
