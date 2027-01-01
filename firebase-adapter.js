@@ -18,10 +18,13 @@ import {
 import {
   getFirestore,
   collection,
+  doc,
+  getDoc,
   getDocs,
   query,
   where,
-  orderBy
+  writeBatch,
+  serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const firebaseConfig = Object.freeze({
@@ -121,6 +124,50 @@ function mapSupportRequest(docSnap) {
   };
 }
 
+
+function requireAdminUser() {
+  const user = normalizeUser(auth.currentUser);
+  if (!user?.isAdmin) throw new Error("此操作僅限已驗證的 V2 管理者。");
+  return user;
+}
+
+async function saveWithAudit(collectionName, id, fields, action, options = {}) {
+  const user = requireAdminUser();
+  const targetCollection = collection(db, collectionName);
+  const targetRef = id ? doc(db, collectionName, id) : doc(targetCollection);
+  const existingSnap = id ? await getDoc(targetRef) : null;
+  if (id && !existingSnap.exists()) throw new Error("找不到要更新的資料，請重新整理後再試。");
+
+  const before = existingSnap?.exists() ? existingSnap.data() : null;
+  const payload = {
+    ...fields,
+    ...(before?.created_at ? { created_at: before.created_at } : { created_at: serverTimestamp() }),
+    updated_at: serverTimestamp(),
+    updated_by: user.uid
+  };
+
+  if (collectionName === "supportRequests") {
+    payload.requested_by = before?.requested_by || user.uid;
+  }
+
+  const batch = writeBatch(db);
+  batch.set(targetRef, payload);
+  const auditRef = doc(collection(db, "auditLogs"));
+  batch.set(auditRef, {
+    entity_type: collectionName,
+    entity_id: targetRef.id,
+    action,
+    actor_uid: user.uid,
+    created_at: serverTimestamp(),
+    ...(fields.area_id ? { area_id: fields.area_id } : {}),
+    ...(fields.area_code ? { area_code: fields.area_code } : {}),
+    ...(before ? { before } : {}),
+    after: { ...fields, updated_by: user.uid }
+  });
+  await batch.commit();
+  return { id: targetRef.id, ...fields, updated_by: user.uid };
+}
+
 export const RTWardFirebase = Object.freeze({
   projectId: firebaseConfig.projectId,
 
@@ -187,6 +234,95 @@ export const RTWardFirebase = Object.freeze({
     const requestQuery = date ? query(base, where("date", "==", date)) : base;
     const snapshot = await getDocs(requestQuery);
     return snapshot.docs.map(mapSupportRequest);
+  },
+
+
+  async saveArea({ id = null, area }) {
+    if (!area || typeof area !== "object") throw new TypeError("area 必須是物件");
+    const fields = {
+      area_code: String(area.area_code || "").trim(),
+      area_name: String(area.area_name || "").trim(),
+      active: area.active === true,
+      sort_order: Number(area.sort_order),
+      staff_codes: Array.isArray(area.staff_codes) ? area.staff_codes : [],
+      ...(Array.isArray(area.floors) ? { floors: area.floors } : {}),
+      ...(Array.isArray(area.support_staff_codes) ? { support_staff_codes: area.support_staff_codes } : {}),
+      lead_code: typeof area.lead_code === "string" ? area.lead_code.trim() : "",
+      color: typeof area.color === "string" ? area.color : "#b9c9d5"
+    };
+    if (!fields.area_code || !fields.area_name || !Number.isFinite(fields.sort_order)) {
+      throw new Error("區域代碼、名稱及排序值不可空白。");
+    }
+    if (!/^#[0-9A-Fa-f]{6}$/.test(fields.color)) throw new Error("區域顏色格式必須為 #RRGGBB。");
+    return saveWithAudit("areas", id, fields, id ? "update" : "create");
+  },
+
+  async saveFloor({ id = null, floor }) {
+    if (!floor || typeof floor !== "object") throw new TypeError("floor 必須是物件");
+    const fields = {
+      area_id: String(floor.area_id || ""),
+      floor_label: String(floor.floor_label || "").trim(),
+      active: floor.active === true,
+      sort_order: Number(floor.sort_order)
+    };
+    if (!fields.area_id || !fields.floor_label || !Number.isFinite(fields.sort_order)) {
+      throw new Error("樓層區域、名稱及排序值不可空白。");
+    }
+    return saveWithAudit("floors", id, fields, id ? "update" : "create");
+  },
+
+  async saveRoundSchedule({ id = null, schedule }) {
+    if (!schedule || typeof schedule !== "object") throw new TypeError("schedule 必須是物件");
+    const fields = {
+      area_id: String(schedule.area_id || ""),
+      weekday: Number(schedule.weekday),
+      recurrence: schedule.recurrence || "weekly",
+      interval: Number(schedule.interval || 1),
+      start_date: String(schedule.start_date || ""),
+      end_date: schedule.end_date || null,
+      physician: String(schedule.physician || "").trim(),
+      planned_time: String(schedule.planned_time || ""),
+      active: schedule.active === true
+    };
+    if (!fields.area_id || !Number.isInteger(fields.weekday) || fields.weekday < 1 || fields.weekday > 7) {
+      throw new Error("查房區域及星期設定不正確。");
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.start_date) ||
+        (fields.end_date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(fields.end_date)) ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(fields.planned_time)) {
+      throw new Error("查房日期或時間格式不正確。");
+    }
+    return saveWithAudit("roundSchedules", id, fields, id ? "update" : "create");
+  },
+
+  async saveSupportRequest({ id = null, request }) {
+    if (!request || typeof request !== "object") throw new TypeError("request 必須是物件");
+    const fields = {
+      area_id: String(request.area_id || ""),
+      source_area_id: String(request.source_area_id || ""),
+      date: String(request.date || ""),
+      status: request.status || "requested",
+      reason: String(request.reason || ""),
+      support_staff_codes: Array.isArray(request.support_staff_codes) ? request.support_staff_codes : []
+    };
+    if (!fields.area_id || !/^\d{4}-\d{2}-\d{2}$/.test(fields.date)) {
+      throw new Error("支援目標區域及日期不可空白。");
+    }
+    return saveWithAudit("supportRequests", id, fields, id ? "update" : "create");
+  },
+
+  async savePublicSupportStatus({ id = null, status }) {
+    if (!status || typeof status !== "object") throw new TypeError("status 必須是物件");
+    const fields = {
+      area_id: String(status.area_id || ""),
+      date: String(status.date || ""),
+      status: status.status || "requested",
+      support_staff_codes: Array.isArray(status.support_staff_codes) ? status.support_staff_codes : []
+    };
+    if (!fields.area_id || !/^\d{4}-\d{2}-\d{2}$/.test(fields.date)) {
+      throw new Error("公開支援狀態的區域及日期不可空白。");
+    }
+    return saveWithAudit("publicSupportStatus", id, fields, id ? "update" : "create");
   },
 
   async getPublicSupportStatus({ date = null } = {}) {
