@@ -32,3 +32,20 @@ export function isRecurrence(value) {
 export function isSupportStatus(value) {
   return ["requested", "assigned", "closed"].includes(value);
 }
+
+/**
+ * Preserve explicitly selected legacy/optional fields when an edit form omits
+ * them. Incoming fields always take precedence; only own properties are copied.
+ */
+export function mergePreservedFields(existing, incoming, keys = []) {
+  const preserved = {};
+  if (existing && typeof existing === "object" && !Array.isArray(existing)) {
+    for (const key of keys) {
+      if (!Object.prototype.hasOwnProperty.call(incoming || {}, key) &&
+          Object.prototype.hasOwnProperty.call(existing, key)) {
+        preserved[key] = existing[key];
+      }
+    }
+  }
+  return { ...preserved, ...(incoming || {}) };
+}
