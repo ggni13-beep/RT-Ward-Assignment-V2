@@ -84,7 +84,7 @@ service cloud.firestore {
     // Legacy W1-W4 floors arrays remain readable for compatibility.
     // New floor records are stored in /floors.
     match /areas/{areaId} {
-      allow read: if isAdmin() || (!('active' in resource.data) || resource.data.active == true );
+      allow read: if isAdmin() || resource.data.active == true;
       allow create: if isAdmin() &&
         request.resource.data.keys().hasOnly([
           'area_code','area_name','active','sort_order','staff_codes',
@@ -136,7 +136,7 @@ service cloud.firestore {
     }
 
     match /floors/{floorId} {
-      allow read: if isAdmin() || (!('active' in resource.data) || resource.data.active == true );
+      allow read: if isAdmin() || resource.data.active == true;
       allow create, update: if isAdmin() &&
         request.resource.data.keys().hasOnly([
           'area_id','floor_label','active','sort_order',
@@ -158,7 +158,7 @@ service cloud.firestore {
     }
 
     match /roundSchedules/{scheduleId} {
-      allow read: if ( !('active' in resource.data) || resource.data.active == true );
+      allow read: if isAdmin() || resource.data.active == true;
       allow create, update: if isAdmin() &&
         request.resource.data.keys().hasOnly([
           'area_id','weekday','recurrence','interval','start_date','end_date',
