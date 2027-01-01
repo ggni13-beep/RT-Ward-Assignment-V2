@@ -8,7 +8,7 @@
  */
 
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-import { isValidDate, isCodeList, isHexColor, isValidTime, isRecurrence, isSupportStatus, mergePreservedFields } from "./firebase-adapter-validation.js";
+import { isValidDate, isCodeList, isHexColor, isValidTime, isRecurrence, isSupportStatus, mergePreservedFields, normalizeAreaLeadCode } from "./firebase-adapter-validation.js";
 import {
   getAuth,
   GoogleAuthProvider,
@@ -249,7 +249,7 @@ export const RTWardFirebase = Object.freeze({
       staff_codes: Array.isArray(area.staff_codes) ? area.staff_codes : [],
       ...(Array.isArray(area.floors) ? { floors: area.floors } : {}),
       ...(Array.isArray(area.support_staff_codes) ? { support_staff_codes: area.support_staff_codes } : {}),
-      lead_code: typeof area.lead_code === "string" ? area.lead_code.trim() : "",
+      lead_code: normalizeAreaLeadCode(area),
       color: typeof area.color === "string" ? area.color : "#b9c9d5"
     };
     if (!fields.area_code || fields.area_code.length > 20 || !fields.area_name || fields.area_name.length > 80 ||
