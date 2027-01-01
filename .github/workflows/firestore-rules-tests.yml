@@ -46,5 +46,8 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Run Firebase Adapter validation tests
+        run: npm run test:adapter
+
       - name: Run Firestore Rules tests
         run: npm run test:rules
