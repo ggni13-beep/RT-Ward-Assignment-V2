@@ -85,6 +85,8 @@ async function loadData(){
    RTWardFirebase.getRoundSchedules({includeInactive:isAdmin}),
    isAdmin?RTWardFirebase.getSupportRequests():RTWardFirebase.getPublicSupportStatus()
   ]);
+  // Admin refresh reconciles older support records into the public read model.
+  if(isAdmin) await RTWardFirebase.syncPublicSupportStatuses();
   db.areas=areas.map(a=>({...a,floors:floors.filter(f=>f.areaId===a.id&&f.active).map(f=>f.label).length?floors.filter(f=>f.areaId===a.id&&f.active).map(f=>f.label):a.floors}));
   db.floors=floors;db.rounds=rounds;db.supports=supports;render();
   status("讀取完成："+areas.filter(a=>a.active).length+" 個啟用區域、"+floors.filter(f=>f.active).length+" 個啟用樓層、"+rounds.filter(x=>x.active).length+" 筆查房排程、"+supports.length+" 筆支援紀錄。");
