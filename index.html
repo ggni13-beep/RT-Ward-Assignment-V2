@@ -25,6 +25,7 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 <main>
 <div class="toolbar"><span class="muted" id="accountStatus">尚未確認登入狀態</span><button id="loginButton">Google 管理者登入</button><button id="logoutButton" class="secondary" disabled>登出</button><button id="refreshButton" class="secondary">重新讀取</button><button id="initializeAreasButton">建立／補齊 W1–W4 正式資料</button></div>
 <section id="cards" class="grid"></section>
+<section id="supportSummaryPanel" class="panel"><h3>跨區支援／Cover</h3><div id="supportSummary"></div></section>
 <div class="tabs">
 <button data-show="areaPanel">區域管理</button><button data-show="floorPanel">樓層管理</button>
 <button data-show="roundPanel">查房排程</button><button data-show="coverPanel">跨區支援／Cover</button>
@@ -89,12 +90,13 @@ async function loadData(){
 }
 function render(){
  const active=db.areas.filter(a=>a.active);
- $("cards").innerHTML=active.map(a=>{const relatedSupports=db.supports.filter(s=>{const target=String(s.areaId||"").trim().toUpperCase();return target===String(a.code||"").trim().toUpperCase()||a.floors.some(f=>String(f).trim().toUpperCase()===target)});return `<article class="card" style="border-top-color:${safe(a.color)}"><h2>${safe(a.code)}</h2><div class="muted">${safe(a.floors.join("・")||"尚未設定樓層")}</div><div class="chips">${(a.lead||a.staff?.[0])?`<span class="chip">負責人：${safe(a.lead||a.staff[0])}</span>`:""}</div>${relatedSupports.map(s=>`<div class="cover">支援：${safe(s.staff?.join("、")||"未填")}｜原區域：${safe(s.sourceAreaId)}｜支援單位：${safe(s.areaId)}${s.reason?`｜${safe(s.reason)}`:""}</div>`).join("")}${db.rounds.filter(r=>r.area===a.id&&r.active).map(r=>`<div class="item">查房｜${days[r.day]||""} ${safe(r.time)}｜${safe(r.doctor)}</div>`).join("")}</article>`}).join("");
- $("areaList").innerHTML=db.areas.map(a=>`<div class="item"><b>${safe(a.name||a.code)}</b>｜負責人：${safe(a.lead||"未設定")}｜${a.active?"啟用":"停用"} <button class="secondary" data-edit-area="${safe(a.id)}">編輯</button> <button class="${a.active?"danger":"secondary"}" data-toggle-area="${safe(a.id)}">${a.active?"停用":"啟用"}</button> ${["W1","W2","W3","W4"].includes(String(a.code||"").trim().toUpperCase())?"":`<button class="danger" data-remove-area="${safe(a.id)}">移除</button>`}</div>`).join("");
+ $("cards").innerHTML=active.map(a=>`<article class="card" style="border-top-color:${safe(a.color)}"><h2>${safe(a.code)}</h2><div class="muted">${safe(a.floors.join("・")||"尚未設定樓層")}</div><div class="chips">${(a.lead||a.staff?.[0])?`<span class="chip">負責人：${safe(a.lead||a.staff[0])}</span>`:""}</div>${db.rounds.filter(r=>r.area===a.id&&r.active).map(r=>`<div class="item">查房｜${days[r.day]||""} ${safe(r.time)}｜${safe(r.doctor)}</div>`).join("")}</article>`).join("");
+ $("supportSummary").innerHTML=db.supports.length?db.supports.map(s=>`<div class="cover">支援：${safe(s.staff?.join("、")||"未填")}｜原區域：${safe(s.sourceAreaId)}｜支援單位：${safe(s.areaId)}${s.reason?`｜${safe(s.reason)}`:""}｜日期：${safe(s.date)}</div>`).join(""):"<span class=\"muted\">目前沒有跨區支援紀錄</span>";
+ $("areaList").innerHTML=db.areas.filter(a=>a.active||["W1","W2","W3","W4"].includes(String(a.code||"").trim().toUpperCase())).map(a=>`<div class="item"><b>${safe(a.name||a.code)}</b>｜負責人：${safe(a.lead||"未設定")}｜${a.active?"啟用":"停用"} <button class="secondary" data-edit-area="${safe(a.id)}">編輯</button> <button class="${a.active?"danger":"secondary"}" data-toggle-area="${safe(a.id)}">${a.active?"停用":"啟用"}</button> ${["W1","W2","W3","W4"].includes(String(a.code||"").trim().toUpperCase())?"":`<button class="danger" data-remove-area="${safe(a.id)}">移除</button>`}</div>`).join("");
  fillSelect("floorArea");fillSelect("roundArea");
  const selected=db.areas.find(a=>a.id===$("floorArea").value);
  if(selected){$("floorNames").value=selected.floors.join("、");$("floorLead").value=selected.lead||""}
- $("floorList").innerHTML=db.areas.map(a=>`<div class="item">${safe(a.code)}：${safe(a.floors.join("、")||"無樓層")}｜負責人：${safe(a.lead||"未設定")}</div>`).join("");
+ $("floorList").innerHTML=db.areas.filter(a=>a.active).map(a=>`<div class="item">${safe(a.code)}：${safe(a.floors.join("、")||"無樓層")}｜負責人：${safe(a.lead||"未設定")}</div>`).join("");
  $("roundList").innerHTML=db.rounds.filter(r=>r.active).map(r=>`<div class="item">${safe(db.areas.find(a=>a.id===r.area)?.code||r.area)}｜${days[r.day]||""} ${safe(r.time)}｜${safe(r.doctor)}｜${safe(r.cycle)} <button class="danger" data-disable-round="${safe(r.id)}">停用</button></div>`).join("")||'<p class="muted">尚無查房排程</p>';
  $("supportList").innerHTML=db.supports.map(s=>`<div class="item">支援人員：${safe(s.staff?.join("、"))}｜原區域：${safe(s.sourceAreaId)}｜支援單位：${safe(s.areaId)}｜其他：${safe(s.reason)}｜日期：${safe(s.date)}</div>`).join("")||'<p class="muted">尚無支援紀錄</p>';
 }
@@ -104,7 +106,7 @@ $("areaList").addEventListener("click",async e=>{
   if(edit){const a=db.areas.find(x=>x.id===edit.dataset.editArea);const code=prompt("區域代碼",a.code);if(code===null)return;const name=prompt("區域名稱",a.name);if(name===null)return;const lead=prompt("病房負責人（RT 代碼或姓名）",a.lead||"");if(lead===null)return;
    await RTWardFirebase.saveArea({id:a.id,area:{area_code:code.trim(),area_name:name.trim(),active:a.active,sort_order:a.sortOrder,staff_codes:a.staff||[],lead_code:lead.trim(),color:a.color}});
   }else if(toggle){const a=db.areas.find(x=>x.id===toggle.dataset.toggleArea);await RTWardFirebase.saveArea({id:a.id,area:{area_code:a.code,area_name:a.name,active:!a.active,sort_order:a.sortOrder,staff_codes:a.staff||[],lead_code:a.lead||"",color:a.color}})}
-  else if(remove){const a=db.areas.find(x=>x.id===remove.dataset.removeArea);if(!confirm("確定移除新增區域「"+a.name+"」？此處採停用封存，不刪除 Firestore 歷史資料。"))return;await RTWardFirebase.saveArea({id:a.id,area:{area_code:a.code,area_name:a.name,active:false,sort_order:a.sortOrder,staff_codes:a.staff||[],lead_code:a.lead||"",color:a.color}})}
+  else if(remove){const a=db.areas.find(x=>x.id===remove.dataset.removeArea);if(!confirm("確定移除新增區域「"+a.name+"」？該區域將封存，不再顯示於區域卡片及樓層清單；Firestore 歷史資料保留。"))return;await RTWardFirebase.saveArea({id:a.id,area:{area_code:a.code,area_name:a.name,active:false,sort_order:a.sortOrder,staff_codes:a.staff||[],lead_code:a.lead||"",color:a.color}})}
   await loadData();
  }catch(err){status(err.message||err,true);alert(err.message||err)}
 });
