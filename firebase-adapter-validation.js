@@ -106,3 +106,54 @@ export function mergeAreaFloorAssignments(areas = [], floors = []) {
     a.label.localeCompare(b.label)
   );
 }
+
+
+/**
+ * Read-only preflight for one area's legacy floor migration.
+ * Every legacy label must have exactly one matching collection record;
+ * active state is compared as well, including inactive floor records.
+ */
+export function checkAreaFloorMigration(area, floors = []) {
+  if (!area || typeof area !== "object" || typeof area.id !== "string" || !area.id) {
+    throw new TypeError("有效的 area 必須包含 id");
+  }
+  const legacyLabels = Array.isArray(area.floors)
+    ? [...new Set(area.floors.filter(label => typeof label === "string" && label.trim()).map(label => label.trim()))]
+    : [];
+  const records = (Array.isArray(floors) ? floors : []).filter(
+    floor => floor && floor.areaId === area.id &&
+      typeof floor.label === "string" && floor.label.trim()
+  );
+  const byLabel = new Map();
+  for (const floor of records) {
+    const label = floor.label.trim();
+    if (!byLabel.has(label)) byLabel.set(label, []);
+    byLabel.get(label).push(floor);
+  }
+  const missing = [];
+  const duplicates = [];
+  const stateMismatches = [];
+  for (const label of legacyLabels) {
+    const matches = byLabel.get(label) || [];
+    if (matches.length === 0) {
+      missing.push(label);
+      continue;
+    }
+    if (matches.length > 1) duplicates.push(label);
+    const expectedActive = area.active !== false;
+    if (matches.some(floor => (floor.active !== false) !== expectedActive)) {
+      stateMismatches.push(label);
+    }
+  }
+  const extraCollectionLabels = [...byLabel.keys()].filter(label => !legacyLabels.includes(label));
+  return {
+    areaId: area.id,
+    ready: missing.length === 0 && duplicates.length === 0 && stateMismatches.length === 0,
+    legacyCount: legacyLabels.length,
+    matchedCount: legacyLabels.length - missing.length,
+    missing,
+    duplicates,
+    stateMismatches,
+    extraCollectionLabels
+  };
+}
