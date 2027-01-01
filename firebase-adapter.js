@@ -8,7 +8,7 @@
  */
 
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-import { isValidDate, isCodeList, isHexColor, isValidTime, isRecurrence, isSupportStatus } from "./firebase-adapter-validation.js";
+import { isValidDate, isCodeList, isHexColor, isValidTime, isRecurrence, isSupportStatus, mergePreservedFields } from "./firebase-adapter-validation.js";
 import {
   getAuth,
   GoogleAuthProvider,
@@ -132,7 +132,7 @@ function requireAdminUser() {
   return user;
 }
 
-async function saveWithAudit(collectionName, id, fields, action, { includeCreatedAt = true } = {}) {
+async function saveWithAudit(collectionName, id, fields, action, { includeCreatedAt = true, preserveFields = [] } = {}) {
   const user = requireAdminUser();
   const targetCollection = collection(db, collectionName);
   const targetRef = id ? doc(db, collectionName, id) : doc(targetCollection);
@@ -140,8 +140,9 @@ async function saveWithAudit(collectionName, id, fields, action, { includeCreate
   if (id && !existingSnap.exists()) throw new Error("找不到要更新的資料，請重新整理後再試。");
 
   const before = existingSnap?.exists() ? existingSnap.data() : null;
+  const writeFields = mergePreservedFields(before, fields, preserveFields);
   const payload = {
-    ...fields,
+    ...writeFields,
     ...(includeCreatedAt ? (before?.created_at ? { created_at: before.created_at } : { created_at: serverTimestamp() }) : {}),
     updated_at: serverTimestamp(),
     updated_by: user.uid
@@ -160,13 +161,13 @@ async function saveWithAudit(collectionName, id, fields, action, { includeCreate
     action,
     actor_uid: user.uid,
     created_at: serverTimestamp(),
-    ...(fields.area_id ? { area_id: fields.area_id } : {}),
-    ...(fields.area_code ? { area_code: fields.area_code } : {}),
+    ...(writeFields.area_id ? { area_id: writeFields.area_id } : {}),
+    ...(writeFields.area_code ? { area_code: writeFields.area_code } : {}),
     ...(before ? { before } : {}),
-    after: { ...fields, updated_by: user.uid }
+    after: { ...writeFields, updated_by: user.uid }
   });
   await batch.commit();
-  return { id: targetRef.id, ...fields, updated_by: user.uid };
+  return { id: targetRef.id, ...writeFields, updated_by: user.uid };
 }
 
 export const RTWardFirebase = Object.freeze({
@@ -260,7 +261,9 @@ export const RTWardFirebase = Object.freeze({
     }
     if (fields.lead_code.length > 40) throw new Error("負責人代碼不可超過 40 個字元。");
     if (!isHexColor(fields.color)) throw new Error("區域顏色格式必須為 #RRGGBB。");
-    return saveWithAudit("areas", id, fields, id ? "update" : "create");
+    return saveWithAudit("areas", id, fields, id ? "update" : "create", {
+      preserveFields: ["floors", "support_staff_codes"]
+    });
   },
 
   async saveFloor({ id = null, floor }) {
