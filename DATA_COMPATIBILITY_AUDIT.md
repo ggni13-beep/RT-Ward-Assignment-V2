@@ -17,7 +17,7 @@ Branch：main
 | w3 | W3 | W3 | true | 3 | ["K"] | ["5F","6F","11F","13F"] |
 | w4 | W4 | W4 | true | 4 | ["K"] | ["西址","12F","15F"] |
 
-現有 HTML 的 lead 欄位目前均為空字串；顯示負責人時會 fallback 至 staff[0]。color 是前端顯示屬性，現行 Rules schema 未允許寫入該欄位。若未來要由 Firestore 保存顏色，需先明確決定是否將 color 加入正式 schema 與 Rules。
+現有 HTML 的 lead 欄位目前均為空字串；顯示負責人時會 fallback 至 staff[0]。已決定將負責人代碼正式保存為 lead_code，並將 color 納入 Areas schema，格式為 #RRGGBB。
 
 ## 相容性結論
 
@@ -25,7 +25,7 @@ Branch：main
 2. 文件 ID 可直接保留為 w1、w2、w3、w4，不需轉換。
 3. code / name / staff 可映射至 area_code / area_name / staff_codes。
 4. 原 floors 陣列只能作為遷移相容欄位；正式樓層資料應另建 /floors 文件，文件欄位為 area_id、floor_label、active、sort_order、updated_by 等。
-5. lead 與 color 尚未納入現行正式 schema。不得在未決定前靜默丟棄或假設 Firestore 已保存。
+5. lead_code 與 color 已納入 V2 Rules 草稿的 Areas 欄位白名單及驗證；lead_code 為字串（最多 40 字元），color 為 #RRGGBB。
 6. 目前 rounds 與 supports 均為空陣列，沒有初始查房或支援紀錄可遷移。
 7. Rules 要求新增／更新資料帶有 updated_by == request.auth.uid。建立資料時需由登入後的程式寫入該欄位。
 
@@ -38,7 +38,7 @@ Branch：main
 
 ## 尚未驗證
 
-- Firebase Emulator / Rules Unit Testing 尚未執行。
+- 2027-01-01 最新 Rules 草稿提交 0b28a5f 的 GitHub Actions Firestore Emulator 測試已通過。
 - 尚未讀取 Firestore 正式資料，因此不能確認線上是否已有文件或其欄位格式。
 - 尚未發布 Rules；本檔案只記錄程式碼靜態檢查結果。
-- 尚未決定 lead、color 的 Firestore schema 是否需要正式保存。
+- Firebase Adapter 已新增受管理者驗證的 batch 寫入介面，並與 auditLogs 同批提交；尚未連接 index.html，也未對正式 Firestore 執行寫入。
