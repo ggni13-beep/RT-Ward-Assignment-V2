@@ -7,7 +7,8 @@ import {
   isValidTime,
   isRecurrence,
   isSupportStatus,
-  mergePreservedFields
+  mergePreservedFields,
+  normalizeAreaLeadCode
 } from "../firebase-adapter-validation.js";
 
 test("Gregorian date validation accepts valid dates", () => {
@@ -114,4 +115,11 @@ test("preservation does not add absent legacy fields to new areas", () => {
     area_name: "W5",
     staff_codes: ["D"]
   });
+});
+
+test("area lead mapping accepts legacy lead and prefers lead_code", () => {
+  assert.equal(normalizeAreaLeadCode({ lead: " A " }), "A");
+  assert.equal(normalizeAreaLeadCode({ lead_code: " B ", lead: "A" }), "B");
+  assert.equal(normalizeAreaLeadCode({ lead: "" }), "");
+  assert.equal(normalizeAreaLeadCode(null), "");
 });
