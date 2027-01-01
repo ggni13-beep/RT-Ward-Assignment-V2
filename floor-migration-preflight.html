@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RT V2｜樓層遷移唯讀預檢</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;color:#243746;background:#f4f7f9}
+*{box-sizing:border-box}body{margin:0}header{background:#29475b;color:#fff;padding:20px max(18px,calc((100% - 920px)/2))}
+header h1{font-size:21px;margin:0 0 5px}header p{margin:0;color:#d9e4eb;font-size:13px}
+main{max-width:920px;margin:20px auto;padding:0 14px}.notice,.panel,.result{background:#fff;border:1px solid #dce5eb;border-radius:12px;padding:16px;margin:12px 0}
+.notice{background:#eef5f9;font-size:13px;line-height:1.7}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{border:0;border-radius:8px;background:#315c77;color:#fff;padding:10px 15px;font-size:14px;cursor:pointer}
+button.secondary{background:#e7edf1;color:#29475b}button:disabled{opacity:.5;cursor:not-allowed}
+#status{font-size:13px;color:#536977}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.result h2{font-size:17px;margin:0 0 8px}.pill{display:inline-block;padding:3px 8px;border-radius:20px;background:#e8eef2;font-size:12px;margin-bottom:8px}
+.ok{background:#e5f4ec;color:#17613b}.bad{background:#fae9e8;color:#9c302a}.warn{background:#fff3dc;color:#815516}
+ul{padding-left:20px;margin:6px 0 12px}.muted{color:#667985;font-size:13px}.error{color:#a52d2d;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<header><h1>RT Ward Assignment V2</h1><p>管理者專用｜樓層遷移唯讀預檢</p></header>
+<main>
+<div class="notice"><b>安全界線：</b>本頁僅登入及讀取 areas、floors 資料，執行單一區域樓層對應檢查。沒有新增、修改、刪除或遷移功能；不會設定 floors_migrated，也不會發布 Firestore Rules。</div>
+<section class="panel">
+<div class="toolbar"><button id="login">Google 管理者登入</button><button id="logout" class="secondary" disabled>登出</button><button id="refresh" class="secondary" disabled>重新讀取</button><span id="status">尚未登入</span></div>
+<p id="identity" class="muted"></p>
+</section>
+<section id="results" class="grid"></section>
+</main>
+<script type="module">
+import { RTWardFirebase } from "./firebase-adapter.js";
+const $=id=>document.getElementById(id);
+let currentUser=null;
+function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function list(title,items){return items.length?'<b>'+title+'</b><ul>'+items.map(x=>'<li>'+escapeHtml(x)+'</li>').join("")+'</ul>':'<p class="muted">'+title+'：無</p>';}
+function setSignedIn(user){
+ currentUser=user;
+ $("login").disabled=!!user;$("logout").disabled=!user;$("refresh").disabled=!user;
+ $("identity").textContent=user?("登入帳號："+user.email+"｜V2 管理者權限已驗證"):"";
+ $("status").textContent=user?"已登入，尚未執行檢查":"尚未登入";
+}
+async function inspect(){
+ if(!currentUser||!RTWardFirebase.isAdmin())throw new Error("需要已驗證的 V2 管理者帳號。");
+ $("status").textContent="正在讀取區域及樓層資料…";
+ $("results").innerHTML="";
+ const areas=await RTWardFirebase.getAreas({includeInactive:true});
+ const floors=await RTWardFirebase.getFloors({includeInactive:true});
+ if(!areas.length){$("status").textContent="目前沒有可檢查的區域文件。";return;}
+ const results=areas.map(area=>({area,check:RTWardFirebase.checkAreaFloorMigration?null:null}));
+ const checks=await Promise.all(results.map(async item=>({area:item.area,check:await RTWardFirebase.checkAreaFloorMigration(item.area.id)})));
+ $("results").innerHTML=checks.map(({area,check})=>{
+  const already=area.floorsMigrated===true;
+  const status=already?'<span class="pill ok">已標記完成</span>':check.ready?'<span class="pill ok">預檢通過</span>':'<span class="pill bad">尚未通過</span>';
+  const note=already?"此區域已設定 floors_migrated=true；本頁不會變更此設定。":check.ready?"舊 array 中的樓層均有且僅有一筆對應正式文件。":"需先處理缺漏或重複項目，再重新預檢。";
+  return '<article class="result"><h2>'+escapeHtml(area.code)+'｜'+escapeHtml(area.name)+'</h2>'+status+'<p class="muted">'+note+'</p><p>舊樓層數：'+check.legacyCount+'｜已對應：'+check.matchedCount+'</p>'+list("缺少正式文件",check.missing)+list("重複正式文件",check.duplicates)+list("Collection 額外樓層（僅供核對）",check.extraCollectionLabels)+'</article>';
+ }).join("");
+ $("status").textContent="預檢完成｜區域 "+checks.length+" 個｜正式樓層文件 "+floors.length+" 筆（含停用）";
+}
+$("login").onclick=async()=>{try{const user=await RTWardFirebase.signIn();setSignedIn(user);await inspect();}catch(error){$("status").textContent=error.message||String(error);}};
+$("logout").onclick=async()=>{try{await RTWardFirebase.signOut();setSignedIn(null);$("results").innerHTML="";}catch(error){$("status").textContent=error.message||String(error);}};
+$("refresh").onclick=async()=>{try{await inspect();}catch(error){$("status").textContent=error.message||String(error);}};
+RTWardFirebase.onAuthStateChanged(user=>{if(user?.isAdmin)setSignedIn(user);else if(user){setSignedIn(null);$("status").textContent="此帳號不是 V2 管理者。";}else setSignedIn(null);});
+</script>
+</body>
+</html>
