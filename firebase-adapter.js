@@ -401,27 +401,38 @@ export const RTWardFirebase = Object.freeze({
   async syncPublicSupportStatuses() {
     const user = requireAdminUser();
     const snapshot = await getDocs(collection(db, "supportRequests"));
-    const records = snapshot.docs;
-    for (let offset = 0; offset < records.length; offset += 450) {
-      const batch = writeBatch(db);
-      for (const snap of records.slice(offset, offset + 450)) {
-        const data = snap.data();
+    let created = 0;
+    // Backfill only missing public projections; never rewrite existing records.
+    for (let offset = 0; offset < snapshot.docs.length; offset += 400) {
+      const chunk = snapshot.docs.slice(offset, offset + 400);
+      const checks = await Promise.all(chunk.map(async snap => {
         const publicRef = doc(db, "publicSupportStatus", snap.id);
-        batch.set(publicRef, {
-          area_id: data.area_id || data.target_area_id || "",
-          source_area_id: data.source_area_id || "",
-          date: data.date || "",
-          status: data.status || "requested",
-          reason: data.reason || "",
-          support_staff_codes: Array.isArray(data.support_staff_codes) ? data.support_staff_codes : [],
-          ...(data.created_at ? { created_at: data.created_at } : { created_at: serverTimestamp() }),
-          updated_at: serverTimestamp(),
-          updated_by: user.uid
-        });
+        const publicSnap = await getDoc(publicRef);
+        return publicSnap.exists() ? null : { snap, publicRef };
+      }));
+      const missing = checks.filter(Boolean);
+      for (let start = 0; start < missing.length; start += 450) {
+        const batch = writeBatch(db);
+        const group = missing.slice(start, start + 450);
+        for (const item of group) {
+          const data = item.snap.data();
+          batch.set(item.publicRef, {
+            area_id: data.area_id || data.target_area_id || "",
+            source_area_id: data.source_area_id || "",
+            date: data.date || "",
+            status: data.status || "requested",
+            reason: data.reason || "",
+            support_staff_codes: Array.isArray(data.support_staff_codes) ? data.support_staff_codes : [],
+            ...(data.created_at ? { created_at: data.created_at } : { created_at: serverTimestamp() }),
+            updated_at: serverTimestamp(),
+            updated_by: user.uid
+          });
+        }
+        await batch.commit();
+        created += group.length;
       }
-      if (records.length) await batch.commit();
     }
-    return records.length;
+    return created;
   }
 });
 
