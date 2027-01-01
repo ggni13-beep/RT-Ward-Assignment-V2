@@ -179,3 +179,34 @@ test("floor compatibility merge does not mutate its inputs", () => {
   assert.deepEqual(areas, areaSnapshot);
   assert.deepEqual(floors, floorSnapshot);
 });
+
+
+test("inactive area marks its legacy floor view records inactive", () => {
+  const result = mergeAreaFloorAssignments(
+    [{ id: "w2", active: false, floors: ["7F", "8F"] }],
+    []
+  );
+  assert.equal(result.length, 2);
+  assert.equal(result.every(item => item.active === false), true);
+});
+
+test("inactive collection floor remains inactive and suppresses its legacy duplicate when visible to admin", () => {
+  const result = mergeAreaFloorAssignments(
+    [{ id: "w1", active: true, floors: ["14F", "15F"] }],
+    [{ id: "f14", areaId: "w1", label: "14F", active: false, sortOrder: 1 }]
+  );
+  assert.deepEqual(result.map(({ id, label, active, source }) => ({
+    id, label, active, source
+  })), [
+    { id: "f14", label: "14F", active: false, source: "collection" },
+    { id: "legacy:w1:15F", label: "15F", active: true, source: "legacy" }
+  ]);
+});
+
+test("duplicate legacy labels are collapsed after whitespace normalization", () => {
+  const result = mergeAreaFloorAssignments(
+    [{ id: "w1", floors: ["14F", " 14F ", "", null] }],
+    []
+  );
+  assert.deepEqual(result.map(item => item.label), ["14F"]);
+});
