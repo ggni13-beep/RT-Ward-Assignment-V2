@@ -24,7 +24,7 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 <header><h1>RT 病房區域配置</h1><p>V2｜Firebase 正式資料整合</p></header>
 <main>
 <div class="notice" id="status"><b>連線狀態：</b>正在讀取 Firebase 正式資料……</div>
-<div class="toolbar"><span class="muted" id="accountStatus">尚未確認登入狀態</span><button id="loginButton">Google 管理者登入</button><button id="logoutButton" class="secondary" disabled>登出</button><button id="refreshButton" class="secondary">重新讀取</button></div>
+<div class="toolbar"><span class="muted" id="accountStatus">尚未確認登入狀態</span><button id="loginButton">Google 管理者登入</button><button id="logoutButton" class="secondary" disabled>登出</button><button id="refreshButton" class="secondary">重新讀取</button><button id="initializeAreasButton">建立／補齊 W1–W4 正式資料</button></div>
 <div class="notice"><b>目前模式：</b>Firebase 正式資料唯讀整合。區域與樓層顯示正式資料；寫入功能待權限與資料驗證完成後再啟用。</div>
 <section id="cards" class="grid"></section>
 <div class="tabs">
@@ -128,6 +128,51 @@ function updateAuth(user){$("accountStatus").textContent=user?"登入帳號："+
 $("loginButton").onclick=async()=>{try{await RTWardFirebase.signIn();}catch(e){status("登入失敗："+(e.message||e),true);}};
 $("logoutButton").onclick=async()=>{try{await RTWardFirebase.signOut();}catch(e){status("登出失敗："+(e.message||e),true);}};
 $("refreshButton").onclick=loadData;
+$("initializeAreasButton").onclick=async()=>{
+ if(!RTWardFirebase.isAdmin()){alert("此功能僅限 V2 管理者。");return;}
+ const button=$("initializeAreasButton");
+ if(!confirm("將只新增 Firestore 中尚不存在的 W1–W4 區域及 11 個樓層；不覆蓋、不刪除任何既有資料。是否繼續？"))return;
+ button.disabled=true;
+ try{
+  const definitions=[
+   {code:"W1",floors:["14F"],color:"#9694F0",sort:1},
+   {code:"W2",floors:["12F","13F","15F"],color:"#08BF70",sort:2},
+   {code:"W3",floors:["7F","8F","9F","10F","11F"],color:"#F07162",sort:3},
+   {code:"W4",floors:["5F","6F","西址"],color:"#A6D8D0",sort:4}
+  ];
+  const [existingAreas,existingFloors]=await Promise.all([
+   RTWardFirebase.getAreas({includeInactive:true}),
+   RTWardFirebase.getFloors({includeInactive:true})
+  ]);
+  let createdAreas=0,createdFloors=0;
+  for(const item of definitions){
+   let area=existingAreas.find(a=>a.code.toUpperCase()===item.code);
+   if(!area){
+    const saved=await RTWardFirebase.saveArea({id:item.code.toLowerCase(),area:{
+     area_code:item.code,area_name:item.code,active:true,sort_order:item.sort,
+     staff_codes:[],lead_code:"",color:item.color
+    }});
+    area={id:saved.id,code:item.code};createdAreas++;
+   }
+   for(let i=0;i<item.floors.length;i++){
+    const label=item.floors[i];
+    const exists=existingFloors.some(f=>f.areaId===area.id&&f.label===label);
+    if(!exists){
+     const floorId=item.code.toLowerCase()+"_"+label.toLowerCase().replace(/[^a-z0-9]/g,"");
+     await RTWardFirebase.saveFloor({id:floorId,floor:{
+      area_id:area.id,floor_label:label,active:true,sort_order:i+1
+     }});
+     createdFloors++;
+    }
+   }
+  }
+  await loadData();
+  alert("補齊完成：新增 "+createdAreas+" 個區域、"+createdFloors+" 個樓層。既有資料未覆蓋。");
+ }catch(e){
+  status("正式資料建立失敗："+(e.message||e),true);
+  alert("建立失敗："+(e.message||e)+"。請先確認 Firebase Rules 是否已允許管理者寫入。");
+ }finally{button.disabled=false;}
+};
 RTWardFirebase.onAuthStateChanged(updateAuth);
 await loadData();
 </script></body></html>
