@@ -59,7 +59,17 @@ service cloud.firestore {
         (value.size() < 17 || value[16] is string) &&
         (value.size() < 18 || value[17] is string) &&
         (value.size() < 19 || value[18] is string) &&
-        (value.size() < 20 || value[19] is string);
+        (value.size() < 20 || value[19] is string) &&
+        (value.size() < 21 || value[20] is string) &&
+        (value.size() < 22 || value[21] is string) &&
+        (value.size() < 23 || value[22] is string) &&
+        (value.size() < 24 || value[23] is string) &&
+        (value.size() < 25 || value[24] is string) &&
+        (value.size() < 26 || value[25] is string) &&
+        (value.size() < 27 || value[26] is string) &&
+        (value.size() < 28 || value[27] is string) &&
+        (value.size() < 29 || value[28] is string) &&
+        (value.size() < 30 || value[29] is string);
     }
 
     function validUpdatedBy(data) {
