@@ -21,6 +21,7 @@ Firestore `areas/{areaId}`：
 - `staff_codes`: string[]
 - `lead_code`: string（區域負責人代碼，與主要人員清單分開）
 - `color`: string（區域顯示色，格式 #RRGGBB）
+- `floors_migrated`: boolean（該區域舊 floors array 是否已完成遷移；只有逐筆確認所有樓層均已建立對應 `/floors` 文件後才能設為 true）
 - `created_at`, `updated_at`: timestamp
 - `updated_by`: Firebase Auth UID
 
@@ -38,7 +39,7 @@ Firestore `floors/{floorId}`：
 - `sort_order`: number
 - `created_at`, `updated_at`, `updated_by`
 
-可新增、編輯、排序、移動至其他區域、停用。樓層異動不得寫入或覆蓋 areas.staff_codes。舊資料的 floors array 先作相容顯示，經管理者確認後才逐筆遷移到 floors collection。
+可新增、編輯、排序、移動至其他區域、停用。樓層異動不得寫入或覆蓋 areas.staff_codes。舊資料的 floors array 先作相容顯示，經管理者確認後才逐筆遷移到 floors collection。每個區域獨立以 `floors_migrated` 控制相容讀取：false 或欄位缺漏時繼續讀取舊 array；true 時完全停止讀取該區域舊 array。設為 true 前，必須確認該區域所有樓層（包含停用樓層）均已在 `/floors` 建立對應文件並核對狀態；舊 array 不因此刪除。
 
 ## 3. 查房排程及當日提醒
 Firestore `roundSchedules/{scheduleId}`：
