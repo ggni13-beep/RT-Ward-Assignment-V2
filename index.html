@@ -21,7 +21,7 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 @media(max-width:600px){main{margin:12px auto}header{padding:15px}}
 </style></head>
 <body>
-<header><h1>RT 病房區域配置</h1><p>V2｜Firebase 唯讀整合</p></header>
+<header><h1>RT 病房區域配置</h1><p>V2｜Firebase 正式資料整合</p></header>
 <main>
 <div class="notice" id="status"><b>連線狀態：</b>正在連接 Firebase 並讀取正式區域資料……</div>
 <div class="toolbar"><span class="muted" id="accountStatus">尚未確認登入狀態</span><button id="loginButton">Google 管理者登入</button><button id="logoutButton" class="secondary" disabled>登出</button><button id="refreshButton" class="secondary">重新讀取</button></div>
@@ -38,9 +38,11 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 <div id="bootstrapResult" class="muted">需使用已驗證的 V2 管理者帳號執行。</div>
 </section>
 <section id="cards" class="grid"></section>
-<div class="tabs">
-<button data-show="areaPanel">區域管理</button><button data-show="floorPanel">樓層管理</button>
-
+<div class="tabs" role="tablist" aria-label="管理功能">
+<button type="button" data-show="areaPanel" aria-selected="true">區域管理</button>
+<button type="button" data-show="floorPanel" aria-selected="false">樓層管理</button>
+<button type="button" data-show="roundPanel" aria-selected="false">查房排程</button>
+<button type="button" data-show="coverPanel" aria-selected="false">跨區支援／Cover</button>
 </div>
 <section id="areaPanel" class="panel">
 <h3>區域管理</h3>
@@ -89,6 +91,7 @@ function render(){
  $("areaList").innerHTML=db.areas.map(a=>`<div class="item"><b>${safe(a.name||a.code)}</b>｜負責人：${safe(a.lead||"未設定")}｜${a.active?"啟用":"停用"} <span class="muted">唯讀</span></div>`).join("")||'<p class="muted">無區域資料</p>';
  $("floorList").innerHTML=db.areas.map(a=>`<div class="item">${safe(a.code)}：${safe(a.floors.join("、")||"無樓層")}｜負責人：${safe(a.lead||"未設定")}</div>`).join("")||'<p class="muted">無樓層資料</p>';
  $("floorArea").innerHTML=db.areas.map(a=>`<option value="${safe(a.id)}">${safe(a.code)}</option>`).join("");
+ $("roundArea").innerHTML=db.areas.map(a=>`<option value="${safe(a.id)}">${safe(a.code)}</option>`).join("");
 }
 async function loadData(){
  status("正在讀取 Firebase 正式資料……");
@@ -180,9 +183,25 @@ $("bootstrapButton").onclick=async()=>{
  }finally{button.disabled=false;}
 };
 RTWardFirebase.onAuthStateChanged(updateAuth);
-document.querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{document.querySelectorAll("main>section.panel").forEach(s=>s.classList.add("hidden"));$(b.dataset.show).classList.remove("hidden")});
-for(const id of ["name","lead","active","addArea","reset","floorNames","floorLead","saveFloors","roundArea","roundDay","doctorChoice","doctorOther","roundTime","cycle","addRound","supportCode","sourceArea","targetUnit","other","addSupport"]){const el=$(id);if(el){el.disabled=true;}}
-$("roundPanel").innerHTML='<h3>查房排程</h3><p class="muted">此功能尚未接入 Firebase，暫不顯示模擬資料。</p>';
-$("coverPanel").innerHTML='<h3>跨區支援／Cover</h3><p class="muted">此功能尚未接入 Firebase，暫不顯示模擬資料。</p>';
+const panels=["areaPanel","floorPanel","roundPanel","coverPanel"];
+function showPanel(id){
+ panels.forEach(panelId=>$(panelId).classList.toggle("hidden",panelId!==id));
+ document.querySelectorAll("[data-show]").forEach(button=>{
+  const selected=button.dataset.show===id;
+  button.setAttribute("aria-selected",String(selected));
+  button.classList.toggle("secondary",!selected);
+ });
+}
+document.querySelectorAll("[data-show]").forEach(button=>{
+ button.addEventListener("click",()=>showPanel(button.dataset.show));
+});
+showPanel("areaPanel");
+// Write operations remain locked until the live Rules and each collection's
+// schema are verified. Navigation and read-only views remain fully usable.
+for(const id of ["name","lead","active","addArea","reset","floorNames","floorLead","saveFloors","roundArea","roundDay","doctorChoice","doctorOther","roundTime","cycle","addRound","supportCode","sourceArea","targetUnit","other","addSupport"]){
+ const el=$(id); if(el){el.disabled=true;el.title="正式 Firestore 寫入功能尚未完成驗證，目前採唯讀模式。";}
+}
+$("roundPanel").innerHTML='<h3>查房排程</h3><p class="muted">目前已恢復查房排程面板。正式排程資料尚未讀取或驗證，因此不顯示模擬資料；新增及修改暫停。</p><div id="roundList"></div>';
+$("coverPanel").innerHTML='<h3>跨區支援／Cover</h3><p class="muted">目前已恢復跨區支援面板。正式支援資料尚未讀取或驗證，因此不顯示模擬資料；新增及修改暫停。</p><div id="supportList"></div>';
 await loadData();
 </script></body></html>
