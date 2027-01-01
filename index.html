@@ -25,7 +25,7 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 <main>
 <div class="notice" id="status"><b>連線狀態：</b>正在讀取 Firebase 正式資料……</div>
 <div class="toolbar"><span class="muted" id="accountStatus">尚未確認登入狀態</span><button id="loginButton">Google 管理者登入</button><button id="logoutButton" class="secondary" disabled>登出</button><button id="refreshButton" class="secondary">重新讀取</button><button id="initializeAreasButton">建立／補齊 W1–W4 正式資料</button></div>
-<div class="notice"><b>目前模式：</b>Firebase 正式資料唯讀整合。區域與樓層顯示正式資料；寫入功能待權限與資料驗證完成後再啟用。</div>
+<div class="notice"><b>目前模式：</b>Firebase 正式資料整合。管理者可新增、修改及停用資料；操作會留下稽核紀錄。</div>
 <section id="cards" class="grid"></section>
 <div class="tabs">
 <button data-show="areaPanel">區域管理</button><button data-show="floorPanel">樓層管理</button>
@@ -50,8 +50,8 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 <section id="roundPanel" class="panel hidden">
 <h3>查房排程</h3><div class="formrow">
 <label>區域<select id="roundArea"></select></label>
-<label>星期<select id="roundDay"><option value="1">星期一</option><option value="2">星期二</option><option value="3">星期三</option><option value="4">星期四</option><option value="5">星期五</option><option value="6">星期六</option><option value="7">星期日</option></select></label>
-<label>醫師<select id="doctorChoice"><option value="郭主任">郭主任</option><option value="廖醫師">廖醫師</option><option value="其他">其他（手動輸入）</option></select></label><label id="doctorOtherWrap" class="hidden">其他醫師姓名<input id="doctorOther" name="v2_other_doctor" placeholder="請輸入醫師姓名" autocomplete="off" spellcheck="false"></label><label>時間<input id="roundTime" type="time" value="10:00"></label>
+<label>星期<select id="roundDay"><option value="1">W1</option><option value="2">W2</option><option value="3">W3</option><option value="4">W4</option><option value="5">W5</option></select></label>
+<label>醫師<select id="doctorChoice"><option value="郭主任">郭主任</option><option value="廖醫師">廖醫師</option><option value="其他">其他（手動輸入）</option></select></label><label id="doctorOtherWrap" class="hidden">其他醫師姓名<input id="doctorOther" name="v2_other_doctor" placeholder="請輸入醫師姓名" autocomplete="off" spellcheck="false"></label><label>時間<input id="roundTime" type="text" value="10:00" placeholder="例如 10:00" inputmode="numeric"></label>
 <label>週期<select id="cycle"><option>每週</option><option>隔週</option><option>每月</option></select></label>
 </div><button id="addRound">新增排程</button><div id="roundList"></div>
 </section>
@@ -66,114 +66,65 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 </main>
 <script type="module">
 import { RTWardFirebase } from "./firebase-adapter.js";
-const initial=()=>({areas:[
-{id:"w1",code:"W1",name:"W1",floors:["14F"],lead:"",staff:["K"],active:true,color:"#9694F0"},
-{id:"w2",code:"W2",name:"W2",floors:["7F","8F","9F"],lead:"",staff:["V"],active:true,color:"#08BF70"},
-{id:"w3",code:"W3",name:"W3",floors:["5F","6F","11F","13F"],lead:"",staff:["K"],active:true,color:"#F07162"},
-{id:"w4",code:"W4",name:"W4",floors:["西址","12F","15F"],lead:"",staff:["K"],active:true,color:"#A6D8D0"}],rounds:[],supports:[]});
-let db={areas:[],rounds:[],supports:[]};const $=id=>document.getElementById(id);
-const status=(message,isError=false)=>{ $("status").innerHTML="<b>"+(isError?"讀取狀態：":"連線狀態：")+"</b>"+String(message).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); $("status").style.background=isError?"#fff0f0":"#fff5d9"; };
+let db={areas:[],rounds:[],supports:[],floors:[]};
+const $=id=>document.getElementById(id);
+const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
+const status=(message,isError=false)=>{$("status").innerHTML="<b>"+(isError?"操作狀態：":"連線狀態：")+"</b>"+safe(message);$("status").style.background=isError?"#fff0f0":"#fff5d9"};
+const fixedIds=["w1","w2","w3","w4"];
+const days=["","W1","W2","W3","W4","W5"];
+function requireAdmin(){if(!RTWardFirebase.isAdmin())throw new Error("請先使用管理員 Google 帳號登入。")}
+function fillSelect(id,selected){const el=$(id);el.innerHTML=db.areas.filter(a=>a.active).map(a=>`<option value="${safe(a.id)}">${safe(a.code)}</option>`).join("");if(selected&&db.areas.some(a=>a.id===selected&&a.active))el.value=selected}
 async function loadData(){
  status("正在讀取 Firebase 正式資料……");
  try{
-  const [areas,assignments]=await Promise.all([RTWardFirebase.getAreas(),RTWardFirebase.getAreaFloorAssignments()]);
-  const floors=new Map();
-  assignments.forEach(x=>{if(!floors.has(x.areaId))floors.set(x.areaId,[]);floors.get(x.areaId).push(x.label);});
-  db.areas=areas.map(a=>({...a,floors:floors.get(a.id)||[]}));
-  db.rounds=[];db.supports=[];render();
-  status("讀取完成："+areas.length+" 個啟用區域；樓層資料已讀取。");
- }catch(e){db={areas:[],rounds:[],supports:[]};render();status("Firebase 讀取失敗："+(e.message||e)+"。不使用模擬資料。",true);}
+  const [areas,floors,rounds,supports]=await Promise.all([
+   RTWardFirebase.getAreas({includeInactive:true}),RTWardFirebase.getFloors({includeInactive:true}),
+   RTWardFirebase.getRoundSchedules({includeInactive:true}),RTWardFirebase.isAdmin()?RTWardFirebase.getSupportRequests():Promise.resolve([])
+  ]);
+  db.areas=areas.map(a=>({...a,floors:floors.filter(f=>f.areaId===a.id&&f.active).map(f=>f.label).length?floors.filter(f=>f.areaId===a.id&&f.active).map(f=>f.label):a.floors}));
+  db.floors=floors;db.rounds=rounds;db.supports=supports;render();
+  status("讀取完成："+areas.filter(a=>a.active).length+" 個啟用區域、"+floors.filter(f=>f.active).length+" 個啟用樓層、"+rounds.filter(x=>x.active).length+" 筆查房排程、"+supports.length+" 筆支援紀錄。");
+ }catch(e){status("Firebase 讀取失敗："+(e.message||e),true)}
 }
-const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const days=["","星期一","星期二","星期三","星期四","星期五","星期六","星期日"];
-function fillSelect(id,selected){$(id).innerHTML=db.areas.map(a=>`<option value="${safe(a.id)}">${safe(a.code)}</option>`).join("");if(selected&&db.areas.some(a=>a.id===selected))$(id).value=selected}
 function render(){
  const active=db.areas.filter(a=>a.active);
- $("cards").innerHTML=active.map(a=>`<article class="card" style="border-top-color:${a.color}"><h2>${safe(a.code)}</h2><div class="muted">${safe(a.floors.join("・")||"尚未設定樓層")}</div><div class="chips">${(a.lead||a.staff[0])?`<span class="chip">負責人：${safe(a.lead||a.staff[0])}</span>`:""}</div>${db.rounds.filter(r=>r.area===a.id).map(r=>`<div class="item">查房｜${days[r.day]} ${safe(r.time)}｜${safe(r.doctor)}</div>`).join("")}</article>`).join("")+
- (db.supports.length?`<div class="cover" style="grid-column:1/-1">COVER／跨區支援<br>${db.supports.map(s=>`${safe(s.code)}｜原區域：${safe(s.source)}｜支援單位：${safe(s.unit)}${s.other?"｜"+safe(s.other):""}`).join("<br>")}</div>`:"");
- $("areaList").innerHTML=db.areas.map(a=>`<div class="item"><b>${safe(a.name||a.code)}</b>｜負責人：${safe(a.lead||"未設定")}｜${a.active?"啟用":"停用"} <button class="secondary" onclick="editArea('${a.id}')">編輯</button> <button class="${a.active?"danger":"secondary"}" onclick="toggleArea('${a.id}')">${a.active?"停用":"啟用"}</button> ${["w1","w2","w3","w4"].includes(a.id)?'<span class="muted">固定區域</span>':`<button type="button" class="danger" data-delete-area="${safe(a.id)}">移除</button>`}</div>`).join("");
+ $("cards").innerHTML=active.map(a=>`<article class="card" style="border-top-color:${safe(a.color)}"><h2>${safe(a.code)}</h2><div class="muted">${safe(a.floors.join("・")||"尚未設定樓層")}</div><div class="chips">${(a.lead||a.staff?.[0])?`<span class="chip">負責人：${safe(a.lead||a.staff[0])}</span>`:""}</div>${db.rounds.filter(r=>r.area===a.id&&r.active).map(r=>`<div class="item">查房｜${days[r.day]||""} ${safe(r.time)}｜${safe(r.doctor)}</div>`).join("")}</article>`).join("");
+ $("areaList").innerHTML=db.areas.map(a=>`<div class="item"><b>${safe(a.name||a.code)}</b>｜負責人：${safe(a.lead||"未設定")}｜${a.active?"啟用":"停用"} <button class="secondary" data-edit-area="${safe(a.id)}">編輯</button> <button class="${a.active?"danger":"secondary"}" data-toggle-area="${safe(a.id)}">${a.active?"停用":"啟用"}</button> ${fixedIds.includes(a.id)?"":`<button class="danger" data-remove-area="${safe(a.id)}">移除</button>`}</div>`).join("");
  fillSelect("floorArea");fillSelect("roundArea");
+ const selected=db.areas.find(a=>a.id===$("floorArea").value);
+ if(selected){$("floorNames").value=selected.floors.join("、");$("floorLead").value=selected.lead||""}
  $("floorList").innerHTML=db.areas.map(a=>`<div class="item">${safe(a.code)}：${safe(a.floors.join("、")||"無樓層")}｜負責人：${safe(a.lead||"未設定")}</div>`).join("");
- $("roundList").innerHTML=db.rounds.map(r=>`<div class="item">${safe(db.areas.find(a=>a.id===r.area)?.code)}｜${days[r.day]} ${safe(r.time)}｜${safe(r.doctor)}｜${safe(r.cycle)}</div>`).join("")||'<p class="muted">尚無查房排程</p>';
- $("supportList").innerHTML=db.supports.map(s=>`<div class="item">支援人員：${safe(s.code)}｜原區域：${safe(s.source)}｜支援單位：${safe(s.unit)}｜其他：${safe(s.other)}</div>`).join("")||'<p class="muted">尚無支援紀錄</p>';
+ $("roundList").innerHTML=db.rounds.filter(r=>r.active).map(r=>`<div class="item">${safe(db.areas.find(a=>a.id===r.area)?.code||r.area)}｜${days[r.day]||""} ${safe(r.time)}｜${safe(r.doctor)}｜${safe(r.cycle)} <button class="danger" data-disable-round="${safe(r.id)}">停用</button></div>`).join("")||'<p class="muted">尚無查房排程</p>';
+ $("supportList").innerHTML=db.supports.map(s=>`<div class="item">支援人員：${safe(s.staff?.join("、"))}｜原區域：${safe(s.sourceAreaId)}｜支援單位：${safe(s.areaId)}｜其他：${safe(s.reason)}｜日期：${safe(s.date)}</div>`).join("")||'<p class="muted">尚無支援紀錄</p>';
 }
-window.editArea=id=>{const a=db.areas.find(x=>x.id===id);let v=prompt("區域代碼",a.code);if(v===null)return;a.code=v.trim();v=prompt("區域名稱",a.name);if(v===null)return;a.name=v.trim();v=prompt("病房負責人（RT代碼或姓名）",a.lead);if(v===null)return;a.lead=v.trim();render()};
-window.toggleArea=id=>{const a=db.areas.find(x=>x.id===id);a.active=!a.active;render()};
-function deleteAreaById(id){
- const a=db.areas.find(x=>x.id===id);
- if(!a)return;
- if(["w1","w2","w3","w4"].includes(a.id)){alert("W1、W2、W3、W4 為固定區域，不能移除。");return;}
- if(!confirm(`確定移除新增區域「${a.name||a.code}」？此操作會一併移除該區域的測試查房排程。`))return;
- db.areas=db.areas.filter(x=>x.id!==id);
- db.rounds=db.rounds.filter(x=>x.area!==id);
- render();
-}
-$("areaList").addEventListener("click",event=>{
- const button=event.target.closest("[data-delete-area]");
- if(!button)return;
- event.preventDefault();
- deleteAreaById(button.dataset.deleteArea);
-});
-$("addArea").onclick=()=>{let name=$("name").value.trim();if(!name)return alert("請填寫區域名稱");if(db.areas.some(a=>a.code.toLowerCase()===name.toLowerCase()))return alert("區域名稱不可重複");db.areas.push({id:"a"+Date.now(),code:name,name,lead:$("lead").value.trim(),floors:[],staff:[],active:$("active").value==="1",color:"#b9c9d5"});["name","lead"].forEach(x=>$(x).value="");render()};
-$("floorArea").onchange=()=>{let a=db.areas.find(x=>x.id===$("floorArea").value);$("floorNames").value=a.floors.join("、");$("floorLead").value=a.lead};
-$("saveFloors").onclick=()=>{let a=db.areas.find(x=>x.id===$("floorArea").value);if(!a)return;let names=$("floorNames").value.trim();a.floors=names?names.split(/[、,，]/).map(x=>x.trim()).filter(Boolean):[];a.lead=$("floorLead").value.trim();render();alert("已更新（僅限本次測試頁面）")};
-$("doctorChoice").onchange=()=>{$("doctorOtherWrap").classList.toggle("hidden",$("doctorChoice").value!=="其他")};
-$("addRound").onclick=()=>{let doctor=$("doctorChoice").value==="其他"?$("doctorOther").value.trim():$("doctorChoice").value;if(!doctor)return alert("請輸入其他醫師姓名");db.rounds.push({area:$("roundArea").value,day:+$("roundDay").value,doctor,time:$("roundTime").value,cycle:$("cycle").value});$("doctorOther").value="";$("doctorChoice").value="郭主任";$("doctorOtherWrap").classList.add("hidden");render()};
-$("addSupport").onclick=()=>{let code=$("supportCode").value.trim(),source=$("sourceArea").value.trim(),unit=$("targetUnit").value.trim();if(!code||!source||!unit)return alert("請填寫支援人員代碼、原區域及支援單位");db.supports.push({code,source,unit,other:$("other").value.trim()});["supportCode","sourceArea","targetUnit","other"].forEach(x=>$(x).value="");render()};
-$("reset").onclick=()=>{if(confirm("確定還原預設模擬資料？")){db=initial();render()}};
-document.querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{document.querySelectorAll("main>section.panel").forEach(s=>s.classList.add("hidden"));$(b.dataset.show).classList.remove("hidden")});
-// Navigation remains active; database mutation controls stay locked during verification.
-for(const id of ["name","lead","active","addArea","reset","floorNames","floorLead","saveFloors","roundDay","doctorChoice","doctorOther","roundTime","cycle","addRound","supportCode","sourceArea","targetUnit","other","addSupport"]){const el=$(id);if(el){el.disabled=true;el.title="正式 Firestore 寫入功能尚未完成驗證。";}}
-function updateAuth(user){$("accountStatus").textContent=user?"登入帳號："+(user.email||"Google 使用者"):"目前未登入";$("loginButton").disabled=!!user;$("logoutButton").disabled=!user;}
-$("loginButton").onclick=async()=>{try{await RTWardFirebase.signIn();}catch(e){status("登入失敗："+(e.message||e),true);}};
-$("logoutButton").onclick=async()=>{try{await RTWardFirebase.signOut();}catch(e){status("登出失敗："+(e.message||e),true);}};
-$("refreshButton").onclick=loadData;
-$("initializeAreasButton").onclick=async()=>{
- if(!RTWardFirebase.isAdmin()){alert("此功能僅限 V2 管理者。");return;}
- const button=$("initializeAreasButton");
- if(!confirm("將只新增 Firestore 中尚不存在的 W1–W4 區域及 11 個樓層；不覆蓋、不刪除任何既有資料。是否繼續？"))return;
- button.disabled=true;
- try{
-  const definitions=[
-   {code:"W1",floors:["14F"],staff:["K"],color:"#9694F0",sort:1},
-   {code:"W2",floors:["7F","8F","9F"],staff:["V"],color:"#08BF70",sort:2},
-   {code:"W3",floors:["5F","6F","11F","13F"],staff:["K"],color:"#F07162",sort:3},
-   {code:"W4",floors:["西址","12F","15F"],staff:["K"],color:"#A6D8D0",sort:4}
-  ];
-  const [existingAreas,existingFloors]=await Promise.all([
-   RTWardFirebase.getAreas({includeInactive:true}),
-   RTWardFirebase.getFloors({includeInactive:true})
-  ]);
-  let createdAreas=0,createdFloors=0;
-  for(const item of definitions){
-   let area=existingAreas.find(a=>a.code.toUpperCase()===item.code);
-   if(!area){
-    const saved=await RTWardFirebase.saveArea({area:{
-     area_code:item.code,area_name:item.code,active:true,sort_order:item.sort,
-     staff_codes:item.staff,lead_code:"",color:item.color
-    }});
-    area={id:saved.id,code:item.code};createdAreas++;
-   }
-   for(let i=0;i<item.floors.length;i++){
-    const label=item.floors[i];
-    const exists=existingFloors.some(f=>f.areaId===area.id&&f.label===label);
-    if(!exists){
-     await RTWardFirebase.saveFloor({floor:{
-      area_id:area.id,floor_label:label,active:true,sort_order:i+1
-     }});
-     createdFloors++;
-    }
-   }
-  }
+$("areaList").addEventListener("click",async e=>{
+ const edit=e.target.closest("[data-edit-area]"),toggle=e.target.closest("[data-toggle-area]"),remove=e.target.closest("[data-remove-area]");
+ try{requireAdmin();
+  if(edit){const a=db.areas.find(x=>x.id===edit.dataset.editArea);const code=prompt("區域代碼",a.code);if(code===null)return;const name=prompt("區域名稱",a.name);if(name===null)return;const lead=prompt("病房負責人（RT 代碼或姓名）",a.lead||"");if(lead===null)return;
+   await RTWardFirebase.saveArea({id:a.id,area:{area_code:code.trim(),area_name:name.trim(),active:a.active,sort_order:a.sortOrder,staff_codes:a.staff||[],lead_code:lead.trim(),color:a.color}});
+  }else if(toggle){const a=db.areas.find(x=>x.id===toggle.dataset.toggleArea);await RTWardFirebase.saveArea({id:a.id,area:{area_code:a.code,area_name:a.name,active:!a.active,sort_order:a.sortOrder,staff_codes:a.staff||[],lead_code:a.lead||"",color:a.color}})}
+  else if(remove){const a=db.areas.find(x=>x.id===remove.dataset.removeArea);if(!confirm("確定移除新增區域「"+a.name+"」？此處採停用封存，不刪除 Firestore 歷史資料。"))return;await RTWardFirebase.saveArea({id:a.id,area:{area_code:a.code,area_name:a.name,active:false,sort_order:a.sortOrder,staff_codes:a.staff||[],lead_code:a.lead||"",color:a.color}})}
   await loadData();
-  alert("補齊完成：新增 "+createdAreas+" 個區域、"+createdFloors+" 個樓層。既有資料未覆蓋。");
- }catch(e){
-  status("正式資料建立失敗："+(e.message||e),true);
-  alert("建立失敗："+(e.message||e)+"。請先確認 Firebase Rules 是否已允許管理者寫入。");
- }finally{button.disabled=false;}
-};
-RTWardFirebase.onAuthStateChanged(async user=>{
- updateAuth(user);
- await loadData();
+ }catch(err){status(err.message||err,true);alert(err.message||err)}
 });
+$("addArea").onclick=async()=>{try{requireAdmin();const name=$("name").value.trim(),lead=$("lead").value.trim();if(!name)throw new Error("請填寫區域名稱。");if(db.areas.some(a=>a.code.toLowerCase()===name.toLowerCase()))throw new Error("區域名稱不可重複。");await RTWardFirebase.saveArea({area:{area_code:name,area_name:name,active:$("active").value==="1",sort_order:db.areas.length+1,staff_codes:[],lead_code:lead,color:"#b9c9d5"}});$("name").value="";$("lead").value="";await loadData()}catch(e){status(e.message||e,true);alert(e.message||e)}};
+$("reset").onclick=()=>alert("正式資料不提供一鍵還原，以免覆蓋既有設定。請透過區域及樓層管理逐筆調整。");
+$("floorArea").onchange=()=>{const a=db.areas.find(x=>x.id===$("floorArea").value);$("floorNames").value=a?.floors.join("、")||"";$("floorLead").value=a?.lead||""};
+$("saveFloors").onclick=async()=>{try{requireAdmin();const a=db.areas.find(x=>x.id===$("floorArea").value);if(!a)throw new Error("請先選擇所屬區域。");const labels=$("floorNames").value.split(/[、,，\s]+/).map(x=>x.trim()).filter(Boolean);if(new Set(labels).size!==labels.length)throw new Error("樓層不可重複。");
+ const existing=db.floors.filter(f=>f.areaId===a.id);for(let i=0;i<labels.length;i++){const f=existing.find(x=>x.label===labels[i]);await RTWardFirebase.saveFloor({id:f?.id||null,floor:{area_id:a.id,floor_label:labels[i],active:true,sort_order:i+1}})}
+ for(const f of existing.filter(x=>x.active&&!labels.includes(x.label)))await RTWardFirebase.saveFloor({id:f.id,floor:{area_id:a.id,floor_label:f.label,active:false,sort_order:f.sortOrder}});
+ await RTWardFirebase.saveArea({id:a.id,area:{area_code:a.code,area_name:a.name,active:a.active,sort_order:a.sortOrder,staff_codes:a.staff||[],lead_code:$("floorLead").value.trim(),color:a.color}});
+ await loadData();status("樓層及病房負責人已儲存。");
+ }catch(e){status(e.message||e,true);alert(e.message||e)}};
+$("doctorChoice").onchange=()=>{$("doctorOtherWrap").classList.toggle("hidden",$("doctorChoice").value!=="其他")};
+$("addRound").onclick=async()=>{try{requireAdmin();const doctor=$("doctorChoice").value==="其他"?$("doctorOther").value.trim():$("doctorChoice").value;const time=$("roundTime").value.trim();if(!doctor)throw new Error("請輸入其他醫師姓名。");if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))throw new Error("時間請輸入 HH:MM，例如 10:00。");await RTWardFirebase.saveRoundSchedule({schedule:{area_id:$("roundArea").value,weekday:Number($("roundDay").value),recurrence:$("cycle").value==="每週"?"weekly":$("cycle").value==="隔週"?"biweekly":"monthly",interval:$("cycle").value==="隔週"?2:1,start_date:today(),end_date:null,physician:doctor,planned_time:time,active:true}});$("doctorOther").value="";$("doctorChoice").value="郭主任";$("doctorOtherWrap").classList.add("hidden");await loadData()}catch(e){status(e.message||e,true);alert(e.message||e)}};
+$("addSupport").onclick=async()=>{try{requireAdmin();const code=$("supportCode").value.trim(),source=$("sourceArea").value.trim(),unit=$("targetUnit").value.trim(),other=$("other").value.trim();if(!code||!source||!unit)throw new Error("請填寫支援人員代碼、原區域及支援單位。");await RTWardFirebase.saveSupportRequest({request:{area_id:unit,source_area_id:source,date:today(),status:"requested",reason:other,support_staff_codes:[code]}});["supportCode","sourceArea","targetUnit","other"].forEach(x=>$(x).value="");await loadData()}catch(e){status(e.message||e,true);alert(e.message||e)}};
+document.querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{document.querySelectorAll("main>section.panel").forEach(s=>s.classList.add("hidden"));$(b.dataset.show).classList.remove("hidden")});
+$("loginButton").onclick=async()=>{try{await RTWardFirebase.signIn()}catch(e){status("登入失敗："+(e.message||e),true)}};
+$("logoutButton").onclick=async()=>{try{await RTWardFirebase.signOut()}catch(e){status("登出失敗："+(e.message||e),true)}};
+$("refreshButton").onclick=loadData;
+$("initializeAreasButton").hidden=true;
+function updateAuth(user){$("accountStatus").textContent=user?"登入帳號："+(user.email||"Google 使用者"):"目前未登入";$("loginButton").disabled=!!user;$("logoutButton").disabled=!user}
+RTWardFirebase.onAuthStateChanged(async user=>{updateAuth(user);await loadData()});
 </script></body></html>
