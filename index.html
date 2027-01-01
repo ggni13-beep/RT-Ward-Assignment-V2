@@ -135,10 +135,10 @@ $("initializeAreasButton").onclick=async()=>{
  button.disabled=true;
  try{
   const definitions=[
-   {code:"W1",floors:["14F"],color:"#9694F0",sort:1},
-   {code:"W2",floors:["12F","13F","15F"],color:"#08BF70",sort:2},
-   {code:"W3",floors:["7F","8F","9F","10F","11F"],color:"#F07162",sort:3},
-   {code:"W4",floors:["5F","6F","西址"],color:"#A6D8D0",sort:4}
+   {code:"W1",floors:["14F"],staff:["K"],color:"#9694F0",sort:1},
+   {code:"W2",floors:["7F","8F","9F"],staff:["V"],color:"#08BF70",sort:2},
+   {code:"W3",floors:["5F","6F","11F","13F"],staff:["K"],color:"#F07162",sort:3},
+   {code:"W4",floors:["西址","12F","15F"],staff:["K"],color:"#A6D8D0",sort:4}
   ];
   const [existingAreas,existingFloors]=await Promise.all([
    RTWardFirebase.getAreas({includeInactive:true}),
@@ -150,7 +150,7 @@ $("initializeAreasButton").onclick=async()=>{
    if(!area){
     const saved=await RTWardFirebase.saveArea({area:{
      area_code:item.code,area_name:item.code,active:true,sort_order:item.sort,
-     staff_codes:[],lead_code:"",color:item.color
+     staff_codes:item.staff,lead_code:"",color:item.color
     }});
     area={id:saved.id,code:item.code};createdAreas++;
    }
@@ -158,8 +158,7 @@ $("initializeAreasButton").onclick=async()=>{
     const label=item.floors[i];
     const exists=existingFloors.some(f=>f.areaId===area.id&&f.label===label);
     if(!exists){
-     const floorId=item.code.toLowerCase()+"_"+label.toLowerCase().replace(/[^a-z0-9]/g,"");
-     await RTWardFirebase.saveFloor({id:floorId,floor:{
+     await RTWardFirebase.saveFloor({floor:{
       area_id:area.id,floor_label:label,active:true,sort_order:i+1
      }});
      createdFloors++;
@@ -173,6 +172,8 @@ $("initializeAreasButton").onclick=async()=>{
   alert("建立失敗："+(e.message||e)+"。請先確認 Firebase Rules 是否已允許管理者寫入。");
  }finally{button.disabled=false;}
 };
-RTWardFirebase.onAuthStateChanged(updateAuth);
-await loadData();
+RTWardFirebase.onAuthStateChanged(async user=>{
+ updateAuth(user);
+ await loadData();
+});
 </script></body></html>
