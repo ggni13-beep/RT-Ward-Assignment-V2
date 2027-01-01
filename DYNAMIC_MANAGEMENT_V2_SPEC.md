@@ -8,7 +8,9 @@
 - 不修改 Firebase 線上資料，不發布 Firestore Rules，不直接改正式版 main。
 - 保留既有 `areas/W1` 至 `areas/W4` 文件及 staff_codes。
 - 新版資料模型和 Rules 草案先完成，再進行瀏覽器測試及資料遷移。
-- 所有新增寫入都需管理者白名單驗證，並以 batch/transaction 同步寫 auditLogs。
+- 所有新增／更新寫入都需管理者白名單驗證，並以 Firestore batch 同步寫 auditLogs。
+- Adapter 提供 saveArea、saveFloor、saveRoundSchedule、saveSupportRequest、savePublicSupportStatus；每次資料異動與 auditLogs 同批提交。
+- Adapter 寫入介面完成不代表正式 Firestore 已連線或 Rules 已發布；正式使用前仍須完成 Firebase 連結及授權測試。
 
 ## 1. 動態區域管理
 Firestore `areas/{areaId}`：
@@ -17,6 +19,8 @@ Firestore `areas/{areaId}`：
 - `active`: boolean
 - `sort_order`: number
 - `staff_codes`: string[]
+- `lead_code`: string（區域負責人代碼，與主要人員清單分開）
+- `color`: string（區域顯示色，格式 #RRGGBB）
 - `created_at`, `updated_at`: timestamp
 - `updated_by`: Firebase Auth UID
 
