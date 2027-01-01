@@ -131,6 +131,7 @@ test("admin can read inactive floors; anonymous user cannot", async () => {
   await assertFails(getDoc(doc(db, "floors/w1-13f")));
 });
 
+// Regression check: public list results must exclude inactive area documents.
 test("public list query exposes active areas only", async () => {
   const db = env.unauthenticatedContext().firestore();
 
