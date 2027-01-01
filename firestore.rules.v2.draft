@@ -95,7 +95,8 @@ service cloud.firestore {
       allow create: if isAdmin() &&
         request.resource.data.keys().hasOnly([
           'area_code','area_name','active','sort_order','staff_codes',
-          'floors','support_staff_codes','created_at','updated_at','updated_by'
+          'floors','support_staff_codes','lead_code','color',
+          'created_at','updated_at','updated_by'
         ]) &&
         request.resource.data.keys().hasAll([
           'area_code','area_name','active','sort_order','staff_codes'
@@ -114,13 +115,20 @@ service cloud.firestore {
           validCodeList(request.resource.data.floors, 30)) &&
         (!('support_staff_codes' in request.resource.data) ||
           validCodeList(request.resource.data.support_staff_codes, 20)) &&
+        (!('lead_code' in request.resource.data) ||
+          (request.resource.data.lead_code is string &&
+           request.resource.data.lead_code.size() <= 40)) &&
+        (!('color' in request.resource.data) ||
+          (request.resource.data.color is string &&
+           request.resource.data.color.matches('^#[0-9A-Fa-f]{6}
         request.resource.data.updated_by is string &&
         validUpdatedBy(request.resource.data) &&
         validOptionalTimestamps(request.resource.data);
       allow update: if isAdmin() &&
         request.resource.data.keys().hasOnly([
           'area_code','area_name','active','sort_order','staff_codes',
-          'floors','support_staff_codes','created_at','updated_at','updated_by'
+          'floors','support_staff_codes','lead_code','color',
+          'created_at','updated_at','updated_by'
         ]) &&
         request.resource.data.keys().hasAll([
           'area_code','area_name','active','sort_order','staff_codes'
@@ -139,6 +147,388 @@ service cloud.firestore {
           validCodeList(request.resource.data.floors, 30)) &&
         (!('support_staff_codes' in request.resource.data) ||
           validCodeList(request.resource.data.support_staff_codes, 20)) &&
+        validUpdatedBy(request.resource.data) &&
+        validOptionalTimestamps(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /floors/{floorId} {
+      allow read: if isAdmin() || resource.data.active == true;
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly([
+          'area_id','floor_label','active','sort_order',
+          'created_at','updated_at','updated_by'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'area_id','floor_label','active','sort_order','updated_by'
+        ]) &&
+        request.resource.data.area_id is string &&
+        request.resource.data.area_id.size() > 0 &&
+        request.resource.data.floor_label is string &&
+        request.resource.data.floor_label.size() > 0 &&
+        request.resource.data.floor_label.size() <= 40 &&
+        request.resource.data.active is bool &&
+        request.resource.data.sort_order is number &&
+        request.resource.data.sort_order >= 0 &&
+        validUpdatedBy(request.resource.data) &&
+        validOptionalTimestamps(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /roundSchedules/{scheduleId} {
+      allow read: if isAdmin() || resource.data.active == true;
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly([
+          'area_id','weekday','recurrence','interval','start_date','end_date',
+          'physician','planned_time','active','created_at','updated_at','updated_by'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'area_id','weekday','recurrence','interval','start_date','end_date',
+          'physician','planned_time','active','updated_by'
+        ]) &&
+        request.resource.data.area_id is string &&
+        request.resource.data.area_id.size() > 0 &&
+        request.resource.data.weekday is int &&
+        request.resource.data.weekday >= 1 &&
+        request.resource.data.weekday <= 7 &&
+        request.resource.data.recurrence in ['weekly','biweekly','monthly','custom'] &&
+        request.resource.data.interval is int &&
+        request.resource.data.interval >= 1 &&
+        request.resource.data.interval <= 52 &&
+        validDate(request.resource.data.start_date) &&
+        (request.resource.data.end_date == null ||
+          validDate(request.resource.data.end_date)) &&
+        request.resource.data.physician is string &&
+        request.resource.data.physician.size() > 0 &&
+        request.resource.data.physician.size() <= 60 &&
+        validTime(request.resource.data.planned_time) &&
+        request.resource.data.active is bool &&
+        validUpdatedBy(request.resource.data) &&
+        validOptionalTimestamps(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /roundExceptions/{exceptionId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly([
+          'schedule_id','area_id','date','action','physician',
+          'planned_time','note','created_at','updated_at','updated_by'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'schedule_id','area_id','date','action','physician',
+          'planned_time','note','updated_by'
+        ]) &&
+        request.resource.data.schedule_id is string &&
+        request.resource.data.area_id is string &&
+        validDate(request.resource.data.date) &&
+        request.resource.data.action in ['override','cancel','extra'] &&
+        request.resource.data.physician is string &&
+        request.resource.data.physician.size() <= 60 &&
+        (request.resource.data.planned_time == '' ||
+          validTime(request.resource.data.planned_time)) &&
+        request.resource.data.note is string &&
+        request.resource.data.note.size() <= 300 &&
+        validUpdatedBy(request.resource.data) &&
+        validOptionalTimestamps(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Detailed support requests are private to administrators.
+    // A separate sanitized /publicSupportStatus collection is used by public UI.
+    match /supportRequests/{requestId} {
+      allow read: if isAdmin();
+      function validSupportRequest(data) {
+        return data.keys().hasOnly([
+          'area_id','source_area_id','date','status','reason','requested_by',
+          'support_staff_codes','created_at','updated_at','updated_by'
+        ]) &&
+        data.keys().hasAll([
+          'area_id','source_area_id','date','status','reason','requested_by',
+          'support_staff_codes','updated_by'
+        ]) &&
+        data.area_id is string &&
+        data.area_id.size() > 0 &&
+        data.source_area_id is string &&
+        data.source_area_id.size() <= 80 &&
+        validDate(data.date) &&
+        data.status in ['requested','assigned','closed'] &&
+        data.reason is string &&
+        data.reason.size() <= 300 &&
+        data.requested_by is string &&
+        validCodeList(data.support_staff_codes, 20) &&
+        validUpdatedBy(data) &&
+        validOptionalTimestamps(data);
+      }
+      allow create: if isAdmin() &&
+        validSupportRequest(request.resource.data) &&
+        request.resource.data.requested_by == request.auth.uid;
+      allow update: if isAdmin() &&
+        validSupportRequest(request.resource.data) &&
+        request.resource.data.requested_by == resource.data.requested_by;
+      allow delete: if false;
+    }
+
+    match /publicSupportStatus/{statusId} {
+      allow read: if true;
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly([
+          'area_id','date','status','support_staff_codes','updated_at','updated_by'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'area_id','date','status','support_staff_codes','updated_by'
+        ]) &&
+        request.resource.data.area_id is string &&
+        validDate(request.resource.data.date) &&
+        request.resource.data.status in ['requested','assigned','closed'] &&
+        validCodeList(request.resource.data.support_staff_codes, 20) &&
+        validUpdatedBy(request.resource.data) &&
+        validOptionalTimestamps(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() &&
+        request.resource.data.keys().hasOnly([
+          'entity_type','entity_id','action','actor_uid','created_at',
+          'area_id','area_code','before','after'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'entity_type','entity_id','action','actor_uid','created_at'
+        ]) &&
+        request.resource.data.entity_type is string &&
+        request.resource.data.entity_type.size() <= 60 &&
+        request.resource.data.entity_id is string &&
+        request.resource.data.entity_id.size() <= 120 &&
+        request.resource.data.action is string &&
+        request.resource.data.action.size() <= 80 &&
+        request.resource.data.actor_uid == request.auth.uid &&
+        request.resource.data.created_at is timestamp &&
+        (!('area_id' in request.resource.data) ||
+          request.resource.data.area_id is string) &&
+        (!('area_code' in request.resource.data) ||
+          request.resource.data.area_code is string) &&
+        (!('before' in request.resource.data) ||
+          request.resource.data.before is map) &&
+        (!('after' in request.resource.data) ||
+          request.resource.data.after is map);
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+))) &&
+        request.resource.data.updated_by is string &&
+        validUpdatedBy(request.resource.data) &&
+        validOptionalTimestamps(request.resource.data);
+      allow update: if isAdmin() &&
+        request.resource.data.keys().hasOnly([
+          'area_code','area_name','active','sort_order','staff_codes',
+          'floors','support_staff_codes','lead_code','color',
+          'created_at','updated_at','updated_by'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'area_code','area_name','active','sort_order','staff_codes'
+        ]) &&
+        request.resource.data.area_code is string &&
+        request.resource.data.area_code.size() > 0 &&
+        request.resource.data.area_code.size() <= 20 &&
+        request.resource.data.area_name is string &&
+        request.resource.data.area_name.size() > 0 &&
+        request.resource.data.area_name.size() <= 80 &&
+        request.resource.data.active is bool &&
+        request.resource.data.sort_order is number &&
+        request.resource.data.sort_order >= 0 &&
+        validCodeList(request.resource.data.staff_codes, 20) &&
+        (!('floors' in request.resource.data) ||
+          validCodeList(request.resource.data.floors, 30)) &&
+        (!('support_staff_codes' in request.resource.data) ||
+          validCodeList(request.resource.data.support_staff_codes, 20)) &&
+        (!('lead_code' in request.resource.data) ||
+          (request.resource.data.lead_code is string &&
+           request.resource.data.lead_code.size() <= 40)) &&
+        (!('color' in request.resource.data) ||
+          (request.resource.data.color is string &&
+           request.resource.data.color.matches('^#[0-9A-Fa-f]{6}
+        validUpdatedBy(request.resource.data) &&
+        validOptionalTimestamps(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /floors/{floorId} {
+      allow read: if isAdmin() || resource.data.active == true;
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly([
+          'area_id','floor_label','active','sort_order',
+          'created_at','updated_at','updated_by'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'area_id','floor_label','active','sort_order','updated_by'
+        ]) &&
+        request.resource.data.area_id is string &&
+        request.resource.data.area_id.size() > 0 &&
+        request.resource.data.floor_label is string &&
+        request.resource.data.floor_label.size() > 0 &&
+        request.resource.data.floor_label.size() <= 40 &&
+        request.resource.data.active is bool &&
+        request.resource.data.sort_order is number &&
+        request.resource.data.sort_order >= 0 &&
+        validUpdatedBy(request.resource.data) &&
+        validOptionalTimestamps(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /roundSchedules/{scheduleId} {
+      allow read: if isAdmin() || resource.data.active == true;
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly([
+          'area_id','weekday','recurrence','interval','start_date','end_date',
+          'physician','planned_time','active','created_at','updated_at','updated_by'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'area_id','weekday','recurrence','interval','start_date','end_date',
+          'physician','planned_time','active','updated_by'
+        ]) &&
+        request.resource.data.area_id is string &&
+        request.resource.data.area_id.size() > 0 &&
+        request.resource.data.weekday is int &&
+        request.resource.data.weekday >= 1 &&
+        request.resource.data.weekday <= 7 &&
+        request.resource.data.recurrence in ['weekly','biweekly','monthly','custom'] &&
+        request.resource.data.interval is int &&
+        request.resource.data.interval >= 1 &&
+        request.resource.data.interval <= 52 &&
+        validDate(request.resource.data.start_date) &&
+        (request.resource.data.end_date == null ||
+          validDate(request.resource.data.end_date)) &&
+        request.resource.data.physician is string &&
+        request.resource.data.physician.size() > 0 &&
+        request.resource.data.physician.size() <= 60 &&
+        validTime(request.resource.data.planned_time) &&
+        request.resource.data.active is bool &&
+        validUpdatedBy(request.resource.data) &&
+        validOptionalTimestamps(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /roundExceptions/{exceptionId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly([
+          'schedule_id','area_id','date','action','physician',
+          'planned_time','note','created_at','updated_at','updated_by'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'schedule_id','area_id','date','action','physician',
+          'planned_time','note','updated_by'
+        ]) &&
+        request.resource.data.schedule_id is string &&
+        request.resource.data.area_id is string &&
+        validDate(request.resource.data.date) &&
+        request.resource.data.action in ['override','cancel','extra'] &&
+        request.resource.data.physician is string &&
+        request.resource.data.physician.size() <= 60 &&
+        (request.resource.data.planned_time == '' ||
+          validTime(request.resource.data.planned_time)) &&
+        request.resource.data.note is string &&
+        request.resource.data.note.size() <= 300 &&
+        validUpdatedBy(request.resource.data) &&
+        validOptionalTimestamps(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Detailed support requests are private to administrators.
+    // A separate sanitized /publicSupportStatus collection is used by public UI.
+    match /supportRequests/{requestId} {
+      allow read: if isAdmin();
+      function validSupportRequest(data) {
+        return data.keys().hasOnly([
+          'area_id','source_area_id','date','status','reason','requested_by',
+          'support_staff_codes','created_at','updated_at','updated_by'
+        ]) &&
+        data.keys().hasAll([
+          'area_id','source_area_id','date','status','reason','requested_by',
+          'support_staff_codes','updated_by'
+        ]) &&
+        data.area_id is string &&
+        data.area_id.size() > 0 &&
+        data.source_area_id is string &&
+        data.source_area_id.size() <= 80 &&
+        validDate(data.date) &&
+        data.status in ['requested','assigned','closed'] &&
+        data.reason is string &&
+        data.reason.size() <= 300 &&
+        data.requested_by is string &&
+        validCodeList(data.support_staff_codes, 20) &&
+        validUpdatedBy(data) &&
+        validOptionalTimestamps(data);
+      }
+      allow create: if isAdmin() &&
+        validSupportRequest(request.resource.data) &&
+        request.resource.data.requested_by == request.auth.uid;
+      allow update: if isAdmin() &&
+        validSupportRequest(request.resource.data) &&
+        request.resource.data.requested_by == resource.data.requested_by;
+      allow delete: if false;
+    }
+
+    match /publicSupportStatus/{statusId} {
+      allow read: if true;
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly([
+          'area_id','date','status','support_staff_codes','updated_at','updated_by'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'area_id','date','status','support_staff_codes','updated_by'
+        ]) &&
+        request.resource.data.area_id is string &&
+        validDate(request.resource.data.date) &&
+        request.resource.data.status in ['requested','assigned','closed'] &&
+        validCodeList(request.resource.data.support_staff_codes, 20) &&
+        validUpdatedBy(request.resource.data) &&
+        validOptionalTimestamps(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() &&
+        request.resource.data.keys().hasOnly([
+          'entity_type','entity_id','action','actor_uid','created_at',
+          'area_id','area_code','before','after'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'entity_type','entity_id','action','actor_uid','created_at'
+        ]) &&
+        request.resource.data.entity_type is string &&
+        request.resource.data.entity_type.size() <= 60 &&
+        request.resource.data.entity_id is string &&
+        request.resource.data.entity_id.size() <= 120 &&
+        request.resource.data.action is string &&
+        request.resource.data.action.size() <= 80 &&
+        request.resource.data.actor_uid == request.auth.uid &&
+        request.resource.data.created_at is timestamp &&
+        (!('area_id' in request.resource.data) ||
+          request.resource.data.area_id is string) &&
+        (!('area_code' in request.resource.data) ||
+          request.resource.data.area_code is string) &&
+        (!('before' in request.resource.data) ||
+          request.resource.data.before is map) &&
+        (!('after' in request.resource.data) ||
+          request.resource.data.after is map);
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+))) &&
         validUpdatedBy(request.resource.data) &&
         validOptionalTimestamps(request.resource.data);
       allow delete: if false;
