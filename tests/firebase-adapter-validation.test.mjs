@@ -210,3 +210,25 @@ test("duplicate legacy labels are collapsed after whitespace normalization", () 
   );
   assert.deepEqual(result.map(item => item.label), ["14F"]);
 });
+
+
+test("migrated area no longer exposes legacy floors", () => {
+  const result = mergeAreaFloorAssignments(
+    [{ id: "w1", floors: ["14F", "15F"], floorsMigrated: true }],
+    [{ id: "f14", areaId: "w1", label: "14F", active: true, sortOrder: 1 }]
+  );
+  assert.deepEqual(result.map(({ id, label, source }) => ({ id, label, source })), [
+    { id: "f14", label: "14F", source: "collection" }
+  ]);
+});
+
+test("unmigrated area continues to expose legacy floors alongside collection records", () => {
+  const result = mergeAreaFloorAssignments(
+    [{ id: "w2", floors: ["7F", "8F"], floorsMigrated: false }],
+    [{ id: "f7", areaId: "w2", label: "7F", active: true, sortOrder: 1 }]
+  );
+  assert.deepEqual(result.map(({ label, source }) => ({ label, source })), [
+    { label: "7F", source: "collection" },
+    { label: "8F", source: "legacy" }
+  ]);
+});
