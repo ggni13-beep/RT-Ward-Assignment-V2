@@ -247,7 +247,7 @@ test("floor migration preflight reports ready only when every legacy floor is ma
   assert.deepEqual(result.missing, []);
 });
 
-test("floor migration preflight detects missing, duplicate and state mismatch records", () => {
+test("floor migration preflight detects missing and duplicate records without assuming legacy active state", () => {
   const result = checkAreaFloorMigration(
     { id: "w1", active: true, floors: ["14F", "15F", "16F"] },
     [
@@ -259,7 +259,16 @@ test("floor migration preflight detects missing, duplicate and state mismatch re
   assert.equal(result.ready, false);
   assert.deepEqual(result.missing, ["16F"]);
   assert.deepEqual(result.duplicates, ["14F"]);
-  assert.deepEqual(result.stateMismatches, ["15F"]);
+  assert.equal(result.ready, false);
+});
+
+test("floor migration preflight accepts a matched inactive floor", () => {
+  const result = checkAreaFloorMigration(
+    { id: "w1", active: true, floors: ["14F"] },
+    [{ id: "f14", areaId: "w1", label: "14F", active: false }]
+  );
+  assert.equal(result.ready, true);
+  assert.deepEqual(result.missing, []);
 });
 
 test("floor migration preflight ignores records belonging to other areas", () => {
