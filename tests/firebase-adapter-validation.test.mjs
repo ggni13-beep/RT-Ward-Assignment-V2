@@ -8,7 +8,8 @@ import {
   isRecurrence,
   isSupportStatus,
   mergePreservedFields,
-  normalizeAreaLeadCode
+  normalizeAreaLeadCode,
+  mergeAreaFloorAssignments
 } from "../firebase-adapter-validation.js";
 
 test("Gregorian date validation accepts valid dates", () => {
@@ -122,4 +123,59 @@ test("area lead mapping accepts legacy lead and prefers lead_code", () => {
   assert.equal(normalizeAreaLeadCode({ lead_code: " B ", lead: "A" }), "B");
   assert.equal(normalizeAreaLeadCode({ lead: "" }), "");
   assert.equal(normalizeAreaLeadCode(null), "");
+});
+
+
+test("legacy area floors are exposed as read-only view records", () => {
+  const areas = [{ id: "w1", active: true, floors: ["14F", "15F"] }];
+  const result = mergeAreaFloorAssignments(areas, []);
+  assert.deepEqual(result.map(({ areaId, label, source }) => ({ areaId, label, source })), [
+    { areaId: "w1", label: "14F", source: "legacy" },
+    { areaId: "w1", label: "15F", source: "legacy" }
+  ]);
+  assert.equal(result[0].id, "legacy:w1:14F");
+  assert.deepEqual(areas[0].floors, ["14F", "15F"]);
+});
+
+test("collection floor records take precedence over matching legacy labels", () => {
+  const result = mergeAreaFloorAssignments(
+    [{ id: "w1", floors: ["14F", "15F"] }],
+    [{ id: "f14", areaId: "w1", label: "14F", active: true, sortOrder: 2 }]
+  );
+  assert.deepEqual(result.map(({ id, label, source }) => ({ id, label, source })), [
+    { id: "f14", label: "14F", source: "collection" },
+    { id: "legacy:w1:15F", label: "15F", source: "legacy" }
+  ]);
+});
+
+test("same floor label in different areas remains separate", () => {
+  const result = mergeAreaFloorAssignments(
+    [{ id: "w1", floors: ["7F"] }, { id: "w2", floors: ["7F"] }],
+    []
+  );
+  assert.equal(result.length, 2);
+  assert.deepEqual(result.map(item => item.areaId), ["w1", "w2"]);
+});
+
+test("collection-only records are retained and orphaned records are ignored", () => {
+  const result = mergeAreaFloorAssignments(
+    [{ id: "w1", floors: [] }],
+    [
+      { id: "f1", areaId: "w1", label: "8F", active: true, sortOrder: 1 },
+      { id: "orphan", areaId: "missing", label: "9F", active: true, sortOrder: 2 }
+    ]
+  );
+  assert.deepEqual(result.map(({ id, source }) => ({ id, source })), [
+    { id: "f1", source: "collection" }
+  ]);
+});
+
+test("floor compatibility merge does not mutate its inputs", () => {
+  const areas = [{ id: "w1", floors: [" 14F "] }];
+  const floors = [{ id: "f1", areaId: "w1", label: "15F", sortOrder: 1 }];
+  const areaSnapshot = structuredClone(areas);
+  const floorSnapshot = structuredClone(floors);
+  mergeAreaFloorAssignments(areas, floors);
+  assert.deepEqual(areas, areaSnapshot);
+  assert.deepEqual(floors, floorSnapshot);
 });
