@@ -49,3 +49,11 @@ export function mergePreservedFields(existing, incoming, keys = []) {
   }
   return { ...preserved, ...(incoming || {}) };
 }
+
+/** Prefer the V2 field, but accept the legacy UI field during migration. */
+export function normalizeAreaLeadCode(area) {
+  if (!area || typeof area !== "object") return "";
+  if (typeof area.lead_code === "string") return area.lead_code.trim();
+  if (typeof area.lead === "string") return area.lead.trim();
+  return "";
+}
