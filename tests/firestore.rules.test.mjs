@@ -125,6 +125,12 @@ test("admin can read inactive area; regular user cannot", async () => {
   await assertFails(getDoc(doc(regularDb(), "areas/w2")));
 });
 
+test("admin can read inactive floors; anonymous user cannot", async () => {
+  await assertSucceeds(getDoc(doc(adminDb(), "floors/w1-13f")));
+  const db = env.unauthenticatedContext().firestore();
+  await assertFails(getDoc(doc(db, "floors/w1-13f")));
+});
+
 test("public list query must constrain active areas", async () => {
   const db = env.unauthenticatedContext().firestore();
   await assertSucceeds(getDocs(query(collection(db, "areas"), where("active", "==", true))));
