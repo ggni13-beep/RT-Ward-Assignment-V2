@@ -69,7 +69,8 @@ function mapArea(docSnap) {
     code: data.area_code || data.code || docSnap.id.toUpperCase(),
     name: data.area_name || data.name || data.area_code || docSnap.id.toUpperCase(),
     floors: Array.isArray(data.floors) ? data.floors.filter(x => typeof x === "string") : [],
-    lead: typeof data.lead === "string" ? data.lead : "",
+    lead: typeof data.lead_code === "string" ? data.lead_code : (typeof data.lead === "string" ? data.lead : ""),
+    leadCode: typeof data.lead_code === "string" ? data.lead_code : "",
     staff: Array.isArray(data.staff_codes)
       ? data.staff_codes.filter(x => typeof x === "string")
       : (Array.isArray(data.staff) ? data.staff.filter(x => typeof x === "string") : []),
