@@ -23,9 +23,7 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 <body>
 <header><h1>RT 病房區域配置</h1><p>V2｜Firebase 正式資料整合</p></header>
 <main>
-<div class="notice" id="status"><b>連線狀態：</b>正在讀取 Firebase 正式資料……</div>
 <div class="toolbar"><span class="muted" id="accountStatus">尚未確認登入狀態</span><button id="loginButton">Google 管理者登入</button><button id="logoutButton" class="secondary" disabled>登出</button><button id="refreshButton" class="secondary">重新讀取</button><button id="initializeAreasButton">建立／補齊 W1–W4 正式資料</button></div>
-<div class="notice"><b>目前模式：</b>Firebase 正式資料整合。管理者可新增、修改及停用資料；操作會留下稽核紀錄。</div>
 <section id="cards" class="grid"></section>
 <div class="tabs">
 <button data-show="areaPanel">區域管理</button><button data-show="floorPanel">樓層管理</button>
@@ -63,6 +61,8 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 <label>其他<input id="other" name="v2_support_other" placeholder="簡短補充" autocomplete="off" spellcheck="false"></label>
 </div><button id="addSupport">新增支援紀錄</button><div id="supportList"></div>
 </section>
+<div class="notice" id="status"><b>連線狀態：</b>正在讀取 Firebase 正式資料……</div>
+<div class="notice"><b>目前模式：</b>Firebase 正式資料整合。管理者可新增、修改及停用資料；操作會留下稽核紀錄。</div>
 </main>
 <script type="module">
 import { RTWardFirebase } from "./firebase-adapter.js";
