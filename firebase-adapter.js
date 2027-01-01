@@ -125,13 +125,23 @@ function mapSupportRequest(docSnap) {
 }
 
 
+function isValidDate(value) {
+  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+function isCodeList(value, maxItems) {
+  return Array.isArray(value) && value.length <= maxItems &&
+    value.every(item => typeof item === "string" && item.length <= 40);
+}
 function requireAdminUser() {
   const user = normalizeUser(auth.currentUser);
   if (!user?.isAdmin) throw new Error("此操作僅限已驗證的 V2 管理者。");
   return user;
 }
 
-async function saveWithAudit(collectionName, id, fields, action, options = {}) {
+async function saveWithAudit(collectionName, id, fields, action, { includeCreatedAt = true } = {}) {
   const user = requireAdminUser();
   const targetCollection = collection(db, collectionName);
   const targetRef = id ? doc(db, collectionName, id) : doc(targetCollection);
@@ -141,7 +151,7 @@ async function saveWithAudit(collectionName, id, fields, action, options = {}) {
   const before = existingSnap?.exists() ? existingSnap.data() : null;
   const payload = {
     ...fields,
-    ...(before?.created_at ? { created_at: before.created_at } : { created_at: serverTimestamp() }),
+    ...(includeCreatedAt ? (before?.created_at ? { created_at: before.created_at } : { created_at: serverTimestamp() }) : {}),
     updated_at: serverTimestamp(),
     updated_by: user.uid
   };
@@ -250,9 +260,14 @@ export const RTWardFirebase = Object.freeze({
       lead_code: typeof area.lead_code === "string" ? area.lead_code.trim() : "",
       color: typeof area.color === "string" ? area.color : "#b9c9d5"
     };
-    if (!fields.area_code || !fields.area_name || !Number.isFinite(fields.sort_order)) {
-      throw new Error("區域代碼、名稱及排序值不可空白。");
+    if (!fields.area_code || fields.area_code.length > 20 || !fields.area_name || fields.area_name.length > 80 ||
+        !Number.isFinite(fields.sort_order) || fields.sort_order < 0) throw new Error("區域代碼、名稱或排序值不符合規格。");
+    if (!isCodeList(fields.staff_codes, 20) ||
+        (fields.floors !== undefined && !isCodeList(fields.floors, 30)) ||
+        (fields.support_staff_codes !== undefined && !isCodeList(fields.support_staff_codes, 20))) {
+      throw new Error("人員代碼或樓層清單格式不正確。");
     }
+    if (fields.lead_code.length > 40) throw new Error("負責人代碼不可超過 40 個字元。");
     if (!/^#[0-9A-Fa-f]{6}$/.test(fields.color)) throw new Error("區域顏色格式必須為 #RRGGBB。");
     return saveWithAudit("areas", id, fields, id ? "update" : "create");
   },
@@ -265,9 +280,8 @@ export const RTWardFirebase = Object.freeze({
       active: floor.active === true,
       sort_order: Number(floor.sort_order)
     };
-    if (!fields.area_id || !fields.floor_label || !Number.isFinite(fields.sort_order)) {
-      throw new Error("樓層區域、名稱及排序值不可空白。");
-    }
+    if (!fields.area_id || !fields.floor_label || fields.floor_label.length > 40 ||
+        !Number.isFinite(fields.sort_order) || fields.sort_order < 0) throw new Error("樓層區域、名稱或排序值不符合規格。");
     return saveWithAudit("floors", id, fields, id ? "update" : "create");
   },
 
@@ -287,10 +301,14 @@ export const RTWardFirebase = Object.freeze({
     if (!fields.area_id || !Number.isInteger(fields.weekday) || fields.weekday < 1 || fields.weekday > 7) {
       throw new Error("查房區域及星期設定不正確。");
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.start_date) ||
-        (fields.end_date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(fields.end_date)) ||
-        !/^([01]\d|2[0-3]):[0-5]\d$/.test(fields.planned_time)) {
-      throw new Error("查房日期或時間格式不正確。");
+    if (!["weekly", "biweekly", "monthly", "custom"].includes(fields.recurrence) ||
+        !Number.isInteger(fields.interval) || fields.interval < 1 || fields.interval > 52) {
+      throw new Error("查房週期或間隔設定不正確。");
+    }
+    if (!fields.physician || fields.physician.length > 60 || !isValidDate(fields.start_date) ||
+        (fields.end_date !== null && (!isValidDate(fields.end_date) || fields.end_date < fields.start_date)) ||
+        !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(fields.planned_time)) {
+      throw new Error("查房醫師、日期或時間設定不正確。");
     }
     return saveWithAudit("roundSchedules", id, fields, id ? "update" : "create");
   },
@@ -305,8 +323,10 @@ export const RTWardFirebase = Object.freeze({
       reason: String(request.reason || ""),
       support_staff_codes: Array.isArray(request.support_staff_codes) ? request.support_staff_codes : []
     };
-    if (!fields.area_id || !/^\d{4}-\d{2}-\d{2}$/.test(fields.date)) {
-      throw new Error("支援目標區域及日期不可空白。");
+    if (!fields.area_id || fields.source_area_id.length > 80 || !isValidDate(fields.date) ||
+        !["requested", "assigned", "closed"].includes(fields.status) || fields.reason.length > 300 ||
+        !isCodeList(fields.support_staff_codes, 20)) {
+      throw new Error("支援需求欄位不符合規格，請檢查區域、日期、狀態及人員清單。");
     }
     return saveWithAudit("supportRequests", id, fields, id ? "update" : "create");
   },
@@ -319,10 +339,12 @@ export const RTWardFirebase = Object.freeze({
       status: status.status || "requested",
       support_staff_codes: Array.isArray(status.support_staff_codes) ? status.support_staff_codes : []
     };
-    if (!fields.area_id || !/^\d{4}-\d{2}-\d{2}$/.test(fields.date)) {
-      throw new Error("公開支援狀態的區域及日期不可空白。");
+    if (!fields.area_id || !isValidDate(fields.date) ||
+        !["requested", "assigned", "closed"].includes(fields.status) ||
+        !isCodeList(fields.support_staff_codes, 20)) {
+      throw new Error("公開支援狀態欄位不符合規格，請檢查區域、日期、狀態及人員清單。");
     }
-    return saveWithAudit("publicSupportStatus", id, fields, id ? "update" : "create");
+    return saveWithAudit("publicSupportStatus", id, fields, id ? "update" : "create", { includeCreatedAt: false });
   },
 
   async getPublicSupportStatus({ date = null } = {}) {
