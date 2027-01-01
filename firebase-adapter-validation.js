@@ -81,7 +81,7 @@ export function mergeAreaFloorAssignments(areas = [], floors = []) {
 
   const legacyRecords = [];
   for (const area of areaList) {
-    if (!area || typeof area.id !== "string" || !Array.isArray(area.floors)) continue;
+    if (!area || typeof area.id !== "string" || area.floorsMigrated === true || !Array.isArray(area.floors)) continue;
     const seenInArea = new Set();
     for (const rawLabel of area.floors) {
       if (typeof rawLabel !== "string" || !rawLabel.trim()) continue;
