@@ -30,7 +30,14 @@ service cloud.firestore {
     // Strict Gregorian calendar date validation (YYYY-MM-DD), including leap years.
     function validDate(value) {
       return value is string &&
-        value.matches('^(([0-9]{2}(0[48]|[2468][048]|[13579][26])|([02468][048]|[13579][26])00)-02-29|[0-9]{4}-(01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|[0-9]{4}-(04|06|09|11)-(0[1-9]|[12][0-9]|30)|[0-9]{4}-02-(0[1-9]|1[0-9]|2[0-8]))
+        value.matches('^(([0-9]{2}(0[48]|[2468][048]|[13579][26])|([02468][048]|[13579][26])00)-02-29|[0-9]{4}-(01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|[0-9]{4}-(04|06|09|11)-(0[1-9]|[12][0-9]|30)|[0-9]{4}-02-(0[1-9]|1[0-9]|2[0-8]))$');
+    }
+
+    // Optional timestamp fields must remain Firestore Timestamp values.
+    function validOptionalTimestamps(data) {
+      return (!('created_at' in data) || data.created_at is timestamp) &&
+        (!('updated_at' in data) || data.updated_at is timestamp);
+    }
 
     function validTime(value) {
       return value is string &&
@@ -108,7 +115,7 @@ service cloud.firestore {
         (!('support_staff_codes' in request.resource.data) ||
           validCodeList(request.resource.data.support_staff_codes, 20)) &&
         request.resource.data.updated_by is string &&
-        validUpdatedBy(request.resource.data);
+        validUpdatedBy(request.resource.data) &&
         validOptionalTimestamps(request.resource.data);
       allow update: if isAdmin() &&
         request.resource.data.keys().hasOnly([
@@ -132,7 +139,7 @@ service cloud.firestore {
           validCodeList(request.resource.data.floors, 30)) &&
         (!('support_staff_codes' in request.resource.data) ||
           validCodeList(request.resource.data.support_staff_codes, 20)) &&
-        validUpdatedBy(request.resource.data);
+        validUpdatedBy(request.resource.data) &&
         validOptionalTimestamps(request.resource.data);
       allow delete: if false;
     }
@@ -155,7 +162,7 @@ service cloud.firestore {
         request.resource.data.active is bool &&
         request.resource.data.sort_order is number &&
         request.resource.data.sort_order >= 0 &&
-        validUpdatedBy(request.resource.data);
+        validUpdatedBy(request.resource.data) &&
         validOptionalTimestamps(request.resource.data);
       allow delete: if false;
     }
@@ -188,7 +195,7 @@ service cloud.firestore {
         request.resource.data.physician.size() <= 60 &&
         validTime(request.resource.data.planned_time) &&
         request.resource.data.active is bool &&
-        validUpdatedBy(request.resource.data);
+        validUpdatedBy(request.resource.data) &&
         validOptionalTimestamps(request.resource.data);
       allow delete: if false;
     }
@@ -214,7 +221,7 @@ service cloud.firestore {
           validTime(request.resource.data.planned_time)) &&
         request.resource.data.note is string &&
         request.resource.data.note.size() <= 300 &&
-        validUpdatedBy(request.resource.data);
+        validUpdatedBy(request.resource.data) &&
         validOptionalTimestamps(request.resource.data);
       allow delete: if false;
     }
@@ -242,7 +249,7 @@ service cloud.firestore {
         data.reason.size() <= 300 &&
         data.requested_by is string &&
         validCodeList(data.support_staff_codes, 20) &&
-        validUpdatedBy(data);
+        validUpdatedBy(data) &&
         validOptionalTimestamps(data);
       }
       allow create: if isAdmin() &&
@@ -267,7 +274,7 @@ service cloud.firestore {
         validDate(request.resource.data.date) &&
         request.resource.data.status in ['requested','assigned','closed'] &&
         validCodeList(request.resource.data.support_staff_codes, 20) &&
-        validUpdatedBy(request.resource.data);
+        validUpdatedBy(request.resource.data) &&
         validOptionalTimestamps(request.resource.data);
       allow delete: if false;
     }
@@ -391,7 +398,7 @@ service cloud.firestore {
         (!('support_staff_codes' in request.resource.data) ||
           validCodeList(request.resource.data.support_staff_codes, 20)) &&
         request.resource.data.updated_by is string &&
-        validUpdatedBy(request.resource.data);
+        validUpdatedBy(request.resource.data) &&
         validOptionalTimestamps(request.resource.data);
       allow update: if isAdmin() &&
         request.resource.data.keys().hasOnly([
@@ -415,7 +422,7 @@ service cloud.firestore {
           validCodeList(request.resource.data.floors, 30)) &&
         (!('support_staff_codes' in request.resource.data) ||
           validCodeList(request.resource.data.support_staff_codes, 20)) &&
-        validUpdatedBy(request.resource.data);
+        validUpdatedBy(request.resource.data) &&
         validOptionalTimestamps(request.resource.data);
       allow delete: if false;
     }
@@ -438,7 +445,7 @@ service cloud.firestore {
         request.resource.data.active is bool &&
         request.resource.data.sort_order is number &&
         request.resource.data.sort_order >= 0 &&
-        validUpdatedBy(request.resource.data);
+        validUpdatedBy(request.resource.data) &&
         validOptionalTimestamps(request.resource.data);
       allow delete: if false;
     }
@@ -471,7 +478,7 @@ service cloud.firestore {
         request.resource.data.physician.size() <= 60 &&
         validTime(request.resource.data.planned_time) &&
         request.resource.data.active is bool &&
-        validUpdatedBy(request.resource.data);
+        validUpdatedBy(request.resource.data) &&
         validOptionalTimestamps(request.resource.data);
       allow delete: if false;
     }
@@ -497,7 +504,7 @@ service cloud.firestore {
           validTime(request.resource.data.planned_time)) &&
         request.resource.data.note is string &&
         request.resource.data.note.size() <= 300 &&
-        validUpdatedBy(request.resource.data);
+        validUpdatedBy(request.resource.data) &&
         validOptionalTimestamps(request.resource.data);
       allow delete: if false;
     }
@@ -525,7 +532,7 @@ service cloud.firestore {
         data.reason.size() <= 300 &&
         data.requested_by is string &&
         validCodeList(data.support_staff_codes, 20) &&
-        validUpdatedBy(data);
+        validUpdatedBy(data) &&
         validOptionalTimestamps(data);
       }
       allow create: if isAdmin() &&
@@ -550,7 +557,7 @@ service cloud.firestore {
         validDate(request.resource.data.date) &&
         request.resource.data.status in ['requested','assigned','closed'] &&
         validCodeList(request.resource.data.support_staff_codes, 20) &&
-        validUpdatedBy(request.resource.data);
+        validUpdatedBy(request.resource.data) &&
         validOptionalTimestamps(request.resource.data);
       allow delete: if false;
     }
