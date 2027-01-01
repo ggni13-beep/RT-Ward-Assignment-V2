@@ -17,7 +17,7 @@ input,select{padding:9px;border:1px solid #cbd6df;border-radius:7px;font:inherit
 button{border:0;border-radius:8px;padding:9px 13px;background:#21658b;color:white;cursor:pointer}
 button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b4b}
 .item{padding:9px 0;border-bottom:1px solid #edf0f2;font-size:13px}.item:last-child{border:0}
-.red{color:#c62828;font-weight:bold}.cover{margin-top:10px;padding:9px;border:1px solid #d7e1e9;border-radius:8px;background:#f7fafc;color:#bd2929;font-size:12px;font-weight:bold}
+.red{color:#c62828;font-weight:bold}.support-summary{margin-top:10px;margin-bottom:14px;background:#fff;border:1px solid #dce4ea;border-left:5px solid #d96a6a;border-radius:11px;padding:11px 14px;box-shadow:0 2px 8px #1936500a}.cover{width:100%;padding:8px 10px;border:1px solid #d7e1e9;border-radius:8px;background:#f7fafc;color:#bd2929;font-size:12px;font-weight:bold;line-height:1.5}.cover-row{display:flex;align-items:center;gap:10px}.cover-row+.cover-row{margin-top:7px}
 @media(max-width:600px){main{margin:12px auto}header{padding:15px}}
 </style></head>
 <body>
@@ -25,7 +25,7 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 <main>
 <div class="toolbar"><span class="muted" id="accountStatus">尚未確認登入狀態</span><button id="loginButton">Google 管理者登入</button><button id="logoutButton" class="secondary" disabled>登出</button><button id="refreshButton" class="secondary">重新讀取</button><button id="initializeAreasButton">建立／補齊 W1–W4 正式資料</button></div>
 <section id="cards" class="grid"></section>
-<section id="supportSummaryPanel" class="panel"><h3>跨區支援／Cover</h3><div id="supportSummary"></div></section>
+<section id="supportSummaryPanel" class="support-summary"><div id="supportSummary"></div></section>
 <div class="tabs">
 <button data-show="areaPanel">區域管理</button><button data-show="floorPanel">樓層管理</button>
 <button data-show="roundPanel">查房排程</button><button data-show="coverPanel">跨區支援／Cover</button>
@@ -91,7 +91,7 @@ async function loadData(){
 function render(){
  const active=db.areas.filter(a=>a.active);
  $("cards").innerHTML=active.map(a=>`<article class="card" style="border-top-color:${safe(a.color)}"><h2>${safe(a.code)}</h2><div class="muted">${safe(a.floors.join("・")||"尚未設定樓層")}</div><div class="chips">${(a.lead||a.staff?.[0])?`<span class="chip">負責人：${safe(a.lead||a.staff[0])}</span>`:""}</div>${(()=>{const r=db.rounds.filter(x=>x.area===a.id&&x.active).sort((x,y)=>String(y.updatedAt||y.startDate||"").localeCompare(String(x.updatedAt||x.startDate||"")))[0];return r?`<div class="item">查房｜${days[r.day]||""} ${safe(r.time)}｜${safe(r.doctor)}</div>`:""})()}</article>`).join("");
-const activeSupports=db.supports.filter(s=>s.status!=="closed"); $("supportSummary").innerHTML=activeSupports.length?activeSupports.map(s=>"<div class=\"cover\">支援："+safe(s.staff?.join("、")||"未填")+"｜原區域："+safe(s.sourceAreaId)+"｜支援單位："+safe(s.areaId)+(s.reason?"｜"+safe(s.reason):"")+"｜日期："+safe(s.date)+" <button class=\"danger\" data-close-support=\""+safe(s.id)+"\">刪除</button></div>").join(""):"<span class=\"muted\">目前沒有啟用中的跨區支援紀錄</span>";
+ const activeSupports=db.supports.filter(s=>s.status!=="closed"); $("supportSummary").innerHTML=activeSupports.length?activeSupports.map(s=>"<div class=\\"cover-row\\"><div class=\\"cover\\">支援人員："+safe(s.staff?.join("、")||"未填")+"｜原區域："+safe(s.sourceAreaId)+"｜支援單位："+safe(s.areaId)+(s.reason?"｜其他："+safe(s.reason):"")+"｜日期："+safe(s.date)+"</div><button class=\\"danger\\" data-close-support=\\""+safe(s.id)+"\\">刪除</button></div>").join(""):"<span class=\\"muted\\">目前沒有啟用中的跨區支援紀錄</span>";
  $("areaList").innerHTML=db.areas.filter(a=>a.active||["W1","W2","W3","W4"].includes(String(a.code||"").trim().toUpperCase())).map(a=>`<div class="item"><b>${safe(a.name||a.code)}</b>｜負責人：${safe(a.lead||"未設定")}｜${a.active?"啟用":"停用"} <button class="secondary" data-edit-area="${safe(a.id)}">編輯</button> <button class="${a.active?"danger":"secondary"}" data-toggle-area="${safe(a.id)}">${a.active?"停用":"啟用"}</button> ${["W1","W2","W3","W4"].includes(String(a.code||"").trim().toUpperCase())?"":`<button class="danger" data-remove-area="${safe(a.id)}">移除</button>`}</div>`).join("");
  fillSelect("floorArea");fillSelect("roundArea");
  const selected=db.areas.find(a=>a.id===$("floorArea").value);
