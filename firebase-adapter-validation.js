@@ -57,3 +57,52 @@ export function normalizeAreaLeadCode(area) {
   if (typeof area.lead === "string") return area.lead.trim();
   return "";
 }
+
+
+/**
+ * Build a read-only floor view from current collection records and legacy
+ * areas.floors arrays. Collection records win on the same area/label pair.
+ * Legacy IDs are deterministic view keys only; they are never persisted.
+ */
+export function mergeAreaFloorAssignments(areas = [], floors = []) {
+  const areaList = Array.isArray(areas) ? areas : [];
+  const floorList = Array.isArray(floors) ? floors : [];
+  const areaIds = new Set(areaList.map(area => area?.id).filter(id => typeof id === "string"));
+  const keyOf = (areaId, label) => JSON.stringify([areaId, label]);
+  const collectionKeys = new Set();
+  const collectionRecords = floorList
+    .filter(floor => floor && typeof floor.areaId === "string" &&
+      typeof floor.label === "string" && floor.label.trim() &&
+      areaIds.has(floor.areaId))
+    .map(floor => ({ ...floor, label: floor.label.trim(), source: "collection" }));
+  for (const floor of collectionRecords) {
+    collectionKeys.add(keyOf(floor.areaId, floor.label));
+  }
+
+  const legacyRecords = [];
+  for (const area of areaList) {
+    if (!area || typeof area.id !== "string" || !Array.isArray(area.floors)) continue;
+    const seenInArea = new Set();
+    for (const rawLabel of area.floors) {
+      if (typeof rawLabel !== "string" || !rawLabel.trim()) continue;
+      const label = rawLabel.trim();
+      const key = keyOf(area.id, label);
+      if (seenInArea.has(key) || collectionKeys.has(key)) continue;
+      seenInArea.add(key);
+      legacyRecords.push({
+        id: `legacy:${area.id}:${encodeURIComponent(label)}`,
+        areaId: area.id,
+        label,
+        active: area.active !== false,
+        sortOrder: 9999,
+        source: "legacy"
+      });
+    }
+  }
+
+  return [...collectionRecords, ...legacyRecords].sort((a, b) =>
+    a.areaId.localeCompare(b.areaId) ||
+    a.sortOrder - b.sortOrder ||
+    a.label.localeCompare(b.label)
+  );
+}
