@@ -39,6 +39,7 @@ const area = (active = true) => ({
   sort_order: 1,
   staff_codes: ["K"],
   floors: ["14F"],
+  floors_migrated: false,
   updated_by: adminUid
 });
 
@@ -177,6 +178,23 @@ test("area accepts lead_code and hex color, and rejects invalid values", async (
   }));
   await assertFails(setDoc(doc(db, "areas/area-style-bad-lead"), {
     ...base, lead_code: 123
+  }));
+});
+
+test("area accepts boolean floors_migrated and rejects non-boolean values", async () => {
+  const db = adminDb();
+  const base = {
+    area_code: "W9",
+    area_name: "W9",
+    active: true,
+    sort_order: 9,
+    staff_codes: ["A"],
+    floors_migrated: true,
+    updated_by: adminUid
+  };
+  await assertSucceeds(setDoc(doc(db, "areas/floors-migrated-valid"), base));
+  await assertFails(setDoc(doc(db, "areas/floors-migrated-invalid"), {
+    ...base, floors_migrated: "true"
   }));
 });
 
