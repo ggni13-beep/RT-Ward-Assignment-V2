@@ -148,7 +148,7 @@ $("initializeAreasButton").onclick=async()=>{
   for(const item of definitions){
    let area=existingAreas.find(a=>a.code.toUpperCase()===item.code);
    if(!area){
-    const saved=await RTWardFirebase.saveArea({id:item.code.toLowerCase(),area:{
+    const saved=await RTWardFirebase.saveArea({area:{
      area_code:item.code,area_name:item.code,active:true,sort_order:item.sort,
      staff_codes:[],lead_code:"",color:item.color
     }});
