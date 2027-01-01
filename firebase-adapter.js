@@ -155,6 +155,24 @@ async function saveWithAudit(collectionName, id, fields, action, { includeCreate
 
   const batch = writeBatch(db);
   batch.set(targetRef, payload);
+
+  // Keep a public, display-safe mirror in sync with every support request.
+  // The public document uses the same ID, but never exposes requested_by or audit data.
+  if (collectionName === "supportRequests") {
+    const publicRef = doc(db, "publicSupportStatus", targetRef.id);
+    batch.set(publicRef, {
+      area_id: writeFields.area_id || "",
+      source_area_id: writeFields.source_area_id || "",
+      date: writeFields.date || "",
+      status: writeFields.status || "requested",
+      reason: writeFields.reason || "",
+      support_staff_codes: Array.isArray(writeFields.support_staff_codes) ? writeFields.support_staff_codes : [],
+      ...(before?.created_at ? { created_at: before.created_at } : { created_at: serverTimestamp() }),
+      updated_at: serverTimestamp(),
+      updated_by: user.uid
+    });
+  }
+
   const auditRef = doc(collection(db, "auditLogs"));
   batch.set(auditRef, {
     entity_type: collectionName,
