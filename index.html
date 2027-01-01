@@ -26,11 +26,11 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 <div class="toolbar"><span class="muted" id="accountStatus">尚未確認登入狀態</span><button id="loginButton">Google 管理者登入</button><button id="logoutButton" class="secondary" disabled>登出</button><button id="refreshButton" class="secondary">重新讀取</button><button id="initializeAreasButton">建立／補齊 W1–W4 正式資料</button></div>
 <section id="cards" class="grid"></section>
 <section id="supportSummaryPanel" class="support-summary"><div id="supportSummary"></div></section>
-<div class="tabs">
+<div class="tabs admin-only hidden" id="adminTabs">
 <button data-show="areaPanel">區域管理</button><button data-show="floorPanel">樓層管理</button>
 <button data-show="roundPanel">查房排程</button><button data-show="coverPanel">跨區支援／Cover</button>
 </div>
-<section id="areaPanel" class="panel">
+<section id="areaPanel" class="panel admin-only hidden">
 <h3>區域管理</h3>
 <div class="formrow">
 <label>區域名稱<input id="name" name="v2_area_name_entry" placeholder="例如 W5" autocomplete="off" spellcheck="false"></label>
@@ -39,14 +39,14 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 </div><div class="actions"><button id="addArea">新增區域</button><button class="secondary" id="reset">還原預設資料</button></div>
 <div id="areaList"></div>
 </section>
-<section id="floorPanel" class="panel hidden">
+<section id="floorPanel" class="panel admin-only hidden">
 <h3>樓層管理</h3><div class="formrow">
 <label>所屬區域<select id="floorArea"></select></label>
 <label>樓層清單<input id="floorNames" placeholder="例如 14F、15F(AB)"></label>
 <label>病房負責人<input id="floorLead" placeholder="RT 代碼或姓名"></label>
 </div><div class="actions"><button id="saveFloors">儲存樓層及負責人</button></div><div id="floorList"></div>
 </section>
-<section id="roundPanel" class="panel hidden">
+<section id="roundPanel" class="panel admin-only hidden">
 <h3>查房排程</h3><div class="formrow">
 <label>區域<select id="roundArea"></select></label>
 <label>星期<select id="roundDay"><option value="1">W1</option><option value="2">W2</option><option value="3">W3</option><option value="4">W4</option><option value="5">W5</option></select></label>
@@ -54,7 +54,7 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 <label>週期<select id="cycle"><option>每週</option><option>隔週</option><option>每月</option></select></label>
 </div><button id="addRound">儲存／覆蓋查房時間</button>
 </section>
-<section id="coverPanel" class="panel hidden">
+<section id="coverPanel" class="panel admin-only hidden">
 <h3>跨區支援／Cover</h3><div class="formrow">
 <label>支援人員代碼<input id="supportCode" name="v2_support_code" placeholder="例如 A、B" autocomplete="off" spellcheck="false"></label>
 <label>支援者原區域<input id="sourceArea" name="v2_source_area" placeholder="手動輸入原區域" autocomplete="off" spellcheck="false"></label>
@@ -62,8 +62,8 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 <label>其他<input id="other" name="v2_support_other" placeholder="簡短補充" autocomplete="off" spellcheck="false"></label>
 </div><button id="addSupport">新增支援紀錄</button><div id="supportList"></div>
 </section>
-<div class="notice" id="status"><b>連線狀態：</b>正在讀取 Firebase 正式資料……</div>
-<div class="notice"><b>目前模式：</b>Firebase 正式資料整合。管理者可新增、修改及停用資料；操作會留下稽核紀錄。</div>
+<div class="notice admin-only hidden" id="status"><b>連線狀態：</b>正在讀取 Firebase 正式資料……</div>
+<div class="notice admin-only hidden" id="adminModeNotice"><b>目前模式：</b>Firebase 正式資料整合。管理者可新增、修改及停用資料；操作會留下稽核紀錄。</div>
 </main>
 <script type="module">
 import { RTWardFirebase } from "./firebase-adapter.js";
@@ -79,9 +79,11 @@ function fillSelect(id,selected){const el=$(id);el.innerHTML=db.areas.filter(a=>
 async function loadData(){
  status("正在讀取 Firebase 正式資料……");
  try{
+  const isAdmin=RTWardFirebase.isAdmin();
   const [areas,floors,rounds,supports]=await Promise.all([
-   RTWardFirebase.getAreas({includeInactive:true}),RTWardFirebase.getFloors({includeInactive:true}),
-   RTWardFirebase.getRoundSchedules({includeInactive:true}),RTWardFirebase.isAdmin()?RTWardFirebase.getSupportRequests():Promise.resolve([])
+   RTWardFirebase.getAreas({includeInactive:isAdmin}),RTWardFirebase.getFloors({includeInactive:isAdmin}),
+   RTWardFirebase.getRoundSchedules({includeInactive:isAdmin}),
+   isAdmin?RTWardFirebase.getSupportRequests():RTWardFirebase.getPublicSupportStatus()
   ]);
   db.areas=areas.map(a=>({...a,floors:floors.filter(f=>f.areaId===a.id&&f.active).map(f=>f.label).length?floors.filter(f=>f.areaId===a.id&&f.active).map(f=>f.label):a.floors}));
   db.floors=floors;db.rounds=rounds;db.supports=supports;render();
@@ -125,11 +127,27 @@ function closeSupportHandler(e){const button=e.target.closest("[data-close-suppo
 $("supportSummaryPanel").addEventListener("click",closeSupportHandler);
 $("supportList").addEventListener("click",closeSupportHandler);
 $("addSupport").onclick=async()=>{try{requireAdmin();const code=$("supportCode").value.trim(),source=$("sourceArea").value.trim(),unit=$("targetUnit").value.trim(),other=$("other").value.trim();if(!code||!source||!unit)throw new Error("請填寫支援人員代碼、原區域及支援單位。");await RTWardFirebase.saveSupportRequest({request:{area_id:unit,source_area_id:source,date:today(),status:"requested",reason:other,support_staff_codes:[code]}});["supportCode","sourceArea","targetUnit","other"].forEach(x=>$(x).value="");await loadData()}catch(e){status(e.message||e,true);alert(e.message||e)}};
-document.querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{const target=$(b.dataset.show);if(!target)return;document.querySelectorAll("main>section.panel").forEach(s=>s.classList.add("hidden"));target.classList.remove("hidden")});
+document.querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{
+ if(!RTWardFirebase.isAdmin())return;
+ const target=$(b.dataset.show);if(!target)return;
+ document.querySelectorAll("main>section.panel").forEach(s=>s.classList.add("hidden"));
+ target.classList.remove("hidden");
+});
 $("loginButton").onclick=async()=>{try{await RTWardFirebase.signIn()}catch(e){status("登入失敗："+(e.message||e),true)}};
 $("logoutButton").onclick=async()=>{try{await RTWardFirebase.signOut()}catch(e){status("登出失敗："+(e.message||e),true)}};
 $("refreshButton").onclick=loadData;
 $("initializeAreasButton").hidden=true;
-function updateAuth(user){$("accountStatus").textContent=user?"登入帳號："+(user.email||"Google 使用者"):"目前未登入";$("loginButton").disabled=!!user;$("logoutButton").disabled=!user}
+function updateAuth(user){
+ const isAdmin=!!user?.isAdmin;
+ $("accountStatus").textContent=isAdmin?"登入帳號："+(user.email||"Google 使用者"):"目前未登入";
+ $("loginButton").hidden=isAdmin;
+ $("logoutButton").hidden=!isAdmin;
+ $("logoutButton").disabled=!isAdmin;
+ $("refreshButton").hidden=isAdmin;
+ $("initializeAreasButton").hidden=true;
+ $("adminTabs").classList.toggle("hidden",!isAdmin);
+ document.querySelectorAll(".admin-only[id$='Panel']").forEach(panel=>panel.classList.add("hidden"));
+ document.querySelectorAll(".admin-only[id='status'],#adminModeNotice").forEach(el=>el.classList.toggle("hidden",!isAdmin));
+}
 RTWardFirebase.onAuthStateChanged(async user=>{updateAuth(user);await loadData()});
 </script></body></html>
