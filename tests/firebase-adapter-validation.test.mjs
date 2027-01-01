@@ -9,7 +9,8 @@ import {
   isSupportStatus,
   mergePreservedFields,
   normalizeAreaLeadCode,
-  mergeAreaFloorAssignments
+  mergeAreaFloorAssignments,
+  checkAreaFloorMigration
 } from "../firebase-adapter-validation.js";
 
 test("Gregorian date validation accepts valid dates", () => {
@@ -231,4 +232,41 @@ test("unmigrated area continues to expose legacy floors alongside collection rec
     { label: "7F", source: "collection" },
     { label: "8F", source: "legacy" }
   ]);
+});
+
+
+test("floor migration preflight reports ready only when every legacy floor is matched", () => {
+  const result = checkAreaFloorMigration(
+    { id: "w1", active: true, floors: ["14F", "15F"] },
+    [
+      { id: "f14", areaId: "w1", label: "14F", active: true },
+      { id: "f15", areaId: "w1", label: "15F", active: true }
+    ]
+  );
+  assert.equal(result.ready, true);
+  assert.deepEqual(result.missing, []);
+});
+
+test("floor migration preflight detects missing, duplicate and state mismatch records", () => {
+  const result = checkAreaFloorMigration(
+    { id: "w1", active: true, floors: ["14F", "15F", "16F"] },
+    [
+      { id: "f14a", areaId: "w1", label: "14F", active: true },
+      { id: "f14b", areaId: "w1", label: "14F", active: true },
+      { id: "f15", areaId: "w1", label: "15F", active: false }
+    ]
+  );
+  assert.equal(result.ready, false);
+  assert.deepEqual(result.missing, ["16F"]);
+  assert.deepEqual(result.duplicates, ["14F"]);
+  assert.deepEqual(result.stateMismatches, ["15F"]);
+});
+
+test("floor migration preflight ignores records belonging to other areas", () => {
+  const result = checkAreaFloorMigration(
+    { id: "w1", active: true, floors: ["14F"] },
+    [{ id: "f14", areaId: "w2", label: "14F", active: true }]
+  );
+  assert.deepEqual(result.missing, ["14F"]);
+  assert.equal(result.ready, false);
 });
