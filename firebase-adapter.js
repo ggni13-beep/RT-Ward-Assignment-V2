@@ -8,7 +8,7 @@
  */
 
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-import { isValidDate, isCodeList, isHexColor, isValidTime, isRecurrence, isSupportStatus, mergePreservedFields, normalizeAreaLeadCode } from "./firebase-adapter-validation.js";
+import { isValidDate, isCodeList, isHexColor, isValidTime, isRecurrence, isSupportStatus, mergePreservedFields, normalizeAreaLeadCode, mergeAreaFloorAssignments } from "./firebase-adapter-validation.js";
 import {
   getAuth,
   GoogleAuthProvider,
@@ -218,6 +218,18 @@ export const RTWardFirebase = Object.freeze({
       .map(mapFloor)
       .filter(floor => includeInactive || floor.active)
       .sort((a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label));
+  },
+
+  /**
+   * Unified display read. Legacy area.floors values are synthesized in memory
+   * only; /floors collection records take precedence and no migration occurs.
+   */
+  async getAreaFloorAssignments({ includeInactive = false } = {}) {
+    const [areas, floors] = await Promise.all([
+      this.getAreas({ includeInactive }),
+      this.getFloors({ includeInactive })
+    ]);
+    return mergeAreaFloorAssignments(areas, floors);
   },
 
   async getRoundSchedules({ includeInactive = false } = {}) {
