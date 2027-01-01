@@ -136,7 +136,7 @@ service cloud.firestore {
     }
 
     match /floors/{floorId} {
-      allow read: if ( !('active' in resource.data) || resource.data.active == true );
+      allow read: if isAdmin() || (!('active' in resource.data) || resource.data.active == true );
       allow create, update: if isAdmin() &&
         request.resource.data.keys().hasOnly([
           'area_id','floor_label','active','sort_order',
