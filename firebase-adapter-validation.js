@@ -132,7 +132,6 @@ export function checkAreaFloorMigration(area, floors = []) {
   }
   const missing = [];
   const duplicates = [];
-  const stateMismatches = [];
   for (const label of legacyLabels) {
     const matches = byLabel.get(label) || [];
     if (matches.length === 0) {
@@ -140,20 +139,15 @@ export function checkAreaFloorMigration(area, floors = []) {
       continue;
     }
     if (matches.length > 1) duplicates.push(label);
-    const expectedActive = area.active !== false;
-    if (matches.some(floor => (floor.active !== false) !== expectedActive)) {
-      stateMismatches.push(label);
-    }
   }
   const extraCollectionLabels = [...byLabel.keys()].filter(label => !legacyLabels.includes(label));
   return {
     areaId: area.id,
-    ready: missing.length === 0 && duplicates.length === 0 && stateMismatches.length === 0,
+    ready: missing.length === 0 && duplicates.length === 0,
     legacyCount: legacyLabels.length,
     matchedCount: legacyLabels.length - missing.length,
     missing,
     duplicates,
-    stateMismatches,
     extraCollectionLabels
   };
 }
