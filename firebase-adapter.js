@@ -8,7 +8,7 @@
  */
 
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-import { isValidDate, isCodeList, isHexColor, isValidTime, isRecurrence, isSupportStatus, mergePreservedFields, normalizeAreaLeadCode, mergeAreaFloorAssignments } from "./firebase-adapter-validation.js";
+import { isValidDate, isCodeList, isHexColor, isValidTime, isRecurrence, isSupportStatus, mergePreservedFields, normalizeAreaLeadCode, mergeAreaFloorAssignments, checkAreaFloorMigration } from "./firebase-adapter-validation.js";
 import {
   getAuth,
   GoogleAuthProvider,
@@ -231,6 +231,20 @@ export const RTWardFirebase = Object.freeze({
       this.getFloors({ includeInactive })
     ]);
     return mergeAreaFloorAssignments(areas, floors);
+  },
+
+  /**
+   * Admin-only, read-only preflight. Does not write floors or change migration flags.
+   */
+  async checkAreaFloorMigration(areaId) {
+    if (!this.isAdmin()) throw new Error("樓層遷移檢查僅限管理者。");
+    const [areas, floors] = await Promise.all([
+      this.getAreas({ includeInactive: true }),
+      this.getFloors({ includeInactive: true })
+    ]);
+    const area = areas.find(item => item.id === areaId);
+    if (!area) throw new Error("找不到指定區域。");
+    return checkAreaFloorMigration(area, floors);
   },
 
   async getRoundSchedules({ includeInactive = false } = {}) {
