@@ -394,6 +394,34 @@ export const RTWardFirebase = Object.freeze({
     const requestQuery = date ? query(base, where("date", "==", date)) : base;
     const snapshot = await getDocs(requestQuery);
     return snapshot.docs.map(mapSupportRequest);
+  },
+
+  // One-time/idempotent reconciliation for support records created before
+  // the public mirror was introduced. It never changes private source records.
+  async syncPublicSupportStatuses() {
+    const user = requireAdminUser();
+    const snapshot = await getDocs(collection(db, "supportRequests"));
+    const records = snapshot.docs;
+    for (let offset = 0; offset < records.length; offset += 450) {
+      const batch = writeBatch(db);
+      for (const snap of records.slice(offset, offset + 450)) {
+        const data = snap.data();
+        const publicRef = doc(db, "publicSupportStatus", snap.id);
+        batch.set(publicRef, {
+          area_id: data.area_id || data.target_area_id || "",
+          source_area_id: data.source_area_id || "",
+          date: data.date || "",
+          status: data.status || "requested",
+          reason: data.reason || "",
+          support_staff_codes: Array.isArray(data.support_staff_codes) ? data.support_staff_codes : [],
+          ...(data.created_at ? { created_at: data.created_at } : { created_at: serverTimestamp() }),
+          updated_at: serverTimestamp(),
+          updated_by: user.uid
+        });
+      }
+      if (records.length) await batch.commit();
+    }
+    return records.length;
   }
 });
 
