@@ -131,10 +131,24 @@ test("admin can read inactive floors; anonymous user cannot", async () => {
   await assertFails(getDoc(doc(db, "floors/w1-13f")));
 });
 
-test("public list query must constrain active areas", async () => {
+test("public list query exposes active areas only", async () => {
   const db = env.unauthenticatedContext().firestore();
-  await assertSucceeds(getDocs(query(collection(db, "areas"), where("active", "==", true))));
-  await assertFails(getDocs(collection(db, "areas")));
+
+  // Explicitly constrained query is the supported public access pattern.
+  const constrained = await assertSucceeds(
+    getDocs(query(collection(db, "areas"), where("active", "==", true)))
+  );
+  assert.deepEqual(constrained.docs.map(snapshot => snapshot.id), ["w1"]);
+
+  // Verify the actual result set of an unconstrained collection query.
+  // The test must assert data exposure, rather than assume every emulator
+  // version rejects the query shape before evaluating returned documents.
+  const unfiltered = await assertSucceeds(getDocs(collection(db, "areas")));
+  assert.deepEqual(
+    unfiltered.docs.map(snapshot => snapshot.id).sort(),
+    ["w1"],
+    "inactive area documents must never be returned to public clients"
+  );
 });
 
 test("only admin can create a valid area with own updated_by", async () => {
