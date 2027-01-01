@@ -151,7 +151,9 @@ export const RTWardFirebase = Object.freeze({
   },
 
   async getAreas({ includeInactive = false } = {}) {
-    const snapshot = await getDocs(collection(db, "areas"));
+    const source = collection(db, "areas");
+    const canReadInactive = includeInactive && this.isAdmin();
+    const snapshot = await getDocs(canReadInactive ? source : query(source, where("active", "==", true)));
     return snapshot.docs
       .map(mapArea)
       .filter(area => includeInactive || area.active)
@@ -159,7 +161,9 @@ export const RTWardFirebase = Object.freeze({
   },
 
   async getFloors({ includeInactive = false } = {}) {
-    const snapshot = await getDocs(collection(db, "floors"));
+    const source = collection(db, "floors");
+    const canReadInactive = includeInactive && this.isAdmin();
+    const snapshot = await getDocs(canReadInactive ? source : query(source, where("active", "==", true)));
     return snapshot.docs
       .map(mapFloor)
       .filter(floor => includeInactive || floor.active)
@@ -167,7 +171,9 @@ export const RTWardFirebase = Object.freeze({
   },
 
   async getRoundSchedules({ includeInactive = false } = {}) {
-    const snapshot = await getDocs(collection(db, "roundSchedules"));
+    const source = collection(db, "roundSchedules");
+    const canReadInactive = includeInactive && this.isAdmin();
+    const snapshot = await getDocs(canReadInactive ? source : query(source, where("active", "==", true)));
     return snapshot.docs
       .map(mapSchedule)
       .filter(item => includeInactive || item.active)
@@ -175,7 +181,15 @@ export const RTWardFirebase = Object.freeze({
   },
 
   async getSupportRequests({ date = null } = {}) {
+    if (!this.isAdmin()) throw new Error("支援需求明細僅限管理者讀取。");
     const base = collection(db, "supportRequests");
+    const requestQuery = date ? query(base, where("date", "==", date)) : base;
+    const snapshot = await getDocs(requestQuery);
+    return snapshot.docs.map(mapSupportRequest);
+  },
+
+  async getPublicSupportStatus({ date = null } = {}) {
+    const base = collection(db, "publicSupportStatus");
     const requestQuery = date ? query(base, where("date", "==", date)) : base;
     const snapshot = await getDocs(requestQuery);
     return snapshot.docs.map(mapSupportRequest);
