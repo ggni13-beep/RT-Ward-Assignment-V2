@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RT 病房區域配置｜V2</title>
+<title>RT 病房區域配置｜V2 測試版</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#243746;font-family:Arial,"Noto Sans TC",sans-serif}
 header{background:#f5a400;padding:18px 20px}header h1{font-size:21px;margin:0 0 5px}header p{margin:0;font-size:12px}
@@ -23,26 +23,13 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 <body>
 <header><h1>RT 病房區域配置</h1><p>V2｜Firebase 正式資料整合</p></header>
 <main>
-<div class="notice" id="status"><b>連線狀態：</b>正在連接 Firebase 並讀取正式區域資料……</div>
+<div class="notice" id="status"><b>連線狀態：</b>正在讀取 Firebase 正式資料……</div>
 <div class="toolbar"><span class="muted" id="accountStatus">尚未確認登入狀態</span><button id="loginButton">Google 管理者登入</button><button id="logoutButton" class="secondary" disabled>登出</button><button id="refreshButton" class="secondary">重新讀取</button></div>
-<div class="notice"><b>唯讀模式：</b>一般管理功能仍為唯讀；僅開放下方「初始區域資料建立」，只新增缺少的 W1–W4 區域與樓層文件。</div>
-<div class="toolbar"><span class="muted">目前整合範圍：區域、樓層、負責人及卡片顏色</span></div>
-<section class="panel" id="bootstrapPanel">
-<h3>V2 初始區域資料建立</h3>
-<p class="muted">只新增缺少的區域及樓層文件；已存在的文件不覆寫、不刪除。每筆資料依現有 Adapter 寫入並建立 Audit Log。</p>
-<div class="item">W1：14F</div>
-<div class="item">W2：12F、13F、15F</div>
-<div class="item">W3：7F、8F、9F、10F、11F</div>
-<div class="item">W4：5F、6F、西址</div>
-<div class="actions"><button id="bootstrapButton">檢查並建立缺少的初始資料</button></div>
-<div id="bootstrapResult" class="muted">需使用已驗證的 V2 管理者帳號執行。</div>
-</section>
+<div class="notice"><b>目前模式：</b>Firebase 正式資料唯讀整合。區域與樓層顯示正式資料；寫入功能待權限與資料驗證完成後再啟用。</div>
 <section id="cards" class="grid"></section>
-<div class="tabs" role="tablist" aria-label="管理功能">
-<button type="button" data-show="areaPanel" aria-selected="true">區域管理</button>
-<button type="button" data-show="floorPanel" aria-selected="false">樓層管理</button>
-<button type="button" data-show="roundPanel" aria-selected="false">查房排程</button>
-<button type="button" data-show="coverPanel" aria-selected="false">跨區支援／Cover</button>
+<div class="tabs">
+<button data-show="areaPanel">區域管理</button><button data-show="floorPanel">樓層管理</button>
+<button data-show="roundPanel">查房排程</button><button data-show="coverPanel">跨區支援／Cover</button>
 </div>
 <section id="areaPanel" class="panel">
 <h3>區域管理</h3>
@@ -79,129 +66,68 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 </main>
 <script type="module">
 import { RTWardFirebase } from "./firebase-adapter.js";
-
-let db={areas:[],rounds:[],supports:[]};
-let loadError=null;
-const $=id=>document.getElementById(id);
-const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const status=(message,isError=false)=>{$("status").innerHTML=`<b>${isError?"讀取狀態：":"連線狀態："}</b>${safe(message)}`; $("status").style.background=isError?"#fff0f0":"#fff5d9";};
-function render(){
- const active=db.areas.filter(a=>a.active);
- $("cards").innerHTML=active.map(a=>`<article class="card" style="border-top-color:${safe(a.color)}"><h2>${safe(a.code)}</h2><div class="muted">${safe(a.floors.join("・")||"尚未設定樓層")}</div><div class="chips">${a.lead?'<span class="chip">負責人：'+safe(a.lead)+'</span>':""}</div></article>`).join("")||'<p class="muted">目前沒有可顯示的啟用區域。</p>';
- $("areaList").innerHTML=db.areas.map(a=>`<div class="item"><b>${safe(a.name||a.code)}</b>｜負責人：${safe(a.lead||"未設定")}｜${a.active?"啟用":"停用"} <span class="muted">唯讀</span></div>`).join("")||'<p class="muted">無區域資料</p>';
- $("floorList").innerHTML=db.areas.map(a=>`<div class="item">${safe(a.code)}：${safe(a.floors.join("、")||"無樓層")}｜負責人：${safe(a.lead||"未設定")}</div>`).join("")||'<p class="muted">無樓層資料</p>';
- $("floorArea").innerHTML=db.areas.map(a=>`<option value="${safe(a.id)}">${safe(a.code)}</option>`).join("");
- $("roundArea").innerHTML=db.areas.map(a=>`<option value="${safe(a.id)}">${safe(a.code)}</option>`).join("");
-}
+const initial=()=>({areas:[
+{id:"w1",code:"W1",name:"W1",floors:["14F"],lead:"",staff:["K"],active:true,color:"#9694F0"},
+{id:"w2",code:"W2",name:"W2",floors:["7F","8F","9F"],lead:"",staff:["V"],active:true,color:"#08BF70"},
+{id:"w3",code:"W3",name:"W3",floors:["5F","6F","11F","13F"],lead:"",staff:["K"],active:true,color:"#F07162"},
+{id:"w4",code:"W4",name:"W4",floors:["西址","12F","15F"],lead:"",staff:["K"],active:true,color:"#A6D8D0"}],rounds:[],supports:[]});
+let db={areas:[],rounds:[],supports:[]};const $=id=>document.getElementById(id);
+const status=(message,isError=false)=>{ $("status").innerHTML="<b>"+(isError?"讀取狀態：":"連線狀態：")+"</b>"+String(message).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); $("status").style.background=isError?"#fff0f0":"#fff5d9"; };
 async function loadData(){
  status("正在讀取 Firebase 正式資料……");
  try{
-   const [areas,assignments]=await Promise.all([
-     RTWardFirebase.getAreas(),
-     RTWardFirebase.getAreaFloorAssignments()
-   ]);
-   const byArea=new Map();
-   for(const item of assignments){if(!byArea.has(item.areaId))byArea.set(item.areaId,[]);byArea.get(item.areaId).push(item.label);}
-   db.areas=areas.map(a=>({...a,floors:byArea.get(a.id)||[]}));
-   db.rounds=[];db.supports=[];
-   render();
-   status(`讀取完成：${areas.length} 個啟用區域；樓層資料已依遷移旗標合併。此頁未執行任何寫入。`);
- }catch(error){
-   loadError=error;
-   db={areas:[],rounds:[],supports:[]};render();
-   const message=error?.message||String(error);
-   status(message.includes("permission")||message.includes("insufficient")?"Firestore 讀取權限不足。資料未刪除；請檢查目前線上 Firestore Rules。原有模擬資料不會被拿來冒充正式資料。":`Firebase 讀取失敗：${message}`,true);
- }
+  const [areas,assignments]=await Promise.all([RTWardFirebase.getAreas(),RTWardFirebase.getAreaFloorAssignments()]);
+  const floors=new Map();
+  assignments.forEach(x=>{if(!floors.has(x.areaId))floors.set(x.areaId,[]);floors.get(x.areaId).push(x.label);});
+  db.areas=areas.map(a=>({...a,floors:floors.get(a.id)||[]}));
+  db.rounds=[];db.supports=[];render();
+  status("讀取完成："+areas.length+" 個啟用區域；樓層資料已讀取。");
+ }catch(e){db={areas:[],rounds:[],supports:[]};render();status("Firebase 讀取失敗："+(e.message||e)+"。不使用模擬資料。",true);}
 }
-function updateAuth(user){
- $("accountStatus").textContent=user?(`登入帳號：${user.email||user.displayName||"Google 使用者"}${user.isAdmin?"（管理者）":"（非管理者）"}`):"目前未登入";
- $("loginButton").disabled=!!user;
- $("logoutButton").disabled=!user;
+const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const days=["","星期一","星期二","星期三","星期四","星期五","星期六","星期日"];
+function fillSelect(id,selected){$(id).innerHTML=db.areas.map(a=>`<option value="${safe(a.id)}">${safe(a.code)}</option>`).join("");if(selected&&db.areas.some(a=>a.id===selected))$(id).value=selected}
+function render(){
+ const active=db.areas.filter(a=>a.active);
+ $("cards").innerHTML=active.map(a=>`<article class="card" style="border-top-color:${a.color}"><h2>${safe(a.code)}</h2><div class="muted">${safe(a.floors.join("・")||"尚未設定樓層")}</div><div class="chips">${(a.lead||a.staff[0])?`<span class="chip">負責人：${safe(a.lead||a.staff[0])}</span>`:""}</div>${db.rounds.filter(r=>r.area===a.id).map(r=>`<div class="item">查房｜${days[r.day]} ${safe(r.time)}｜${safe(r.doctor)}</div>`).join("")}</article>`).join("")+
+ (db.supports.length?`<div class="cover" style="grid-column:1/-1">COVER／跨區支援<br>${db.supports.map(s=>`${safe(s.code)}｜原區域：${safe(s.source)}｜支援單位：${safe(s.unit)}${s.other?"｜"+safe(s.other):""}`).join("<br>")}</div>`:"");
+ $("areaList").innerHTML=db.areas.map(a=>`<div class="item"><b>${safe(a.name||a.code)}</b>｜負責人：${safe(a.lead||"未設定")}｜${a.active?"啟用":"停用"} <button class="secondary" onclick="editArea('${a.id}')">編輯</button> <button class="${a.active?"danger":"secondary"}" onclick="toggleArea('${a.id}')">${a.active?"停用":"啟用"}</button> ${["w1","w2","w3","w4"].includes(a.id)?'<span class="muted">固定區域</span>':`<button type="button" class="danger" data-delete-area="${safe(a.id)}">移除</button>`}</div>`).join("");
+ fillSelect("floorArea");fillSelect("roundArea");
+ $("floorList").innerHTML=db.areas.map(a=>`<div class="item">${safe(a.code)}：${safe(a.floors.join("、")||"無樓層")}｜負責人：${safe(a.lead||"未設定")}</div>`).join("");
+ $("roundList").innerHTML=db.rounds.map(r=>`<div class="item">${safe(db.areas.find(a=>a.id===r.area)?.code)}｜${days[r.day]} ${safe(r.time)}｜${safe(r.doctor)}｜${safe(r.cycle)}</div>`).join("")||'<p class="muted">尚無查房排程</p>';
+ $("supportList").innerHTML=db.supports.map(s=>`<div class="item">支援人員：${safe(s.code)}｜原區域：${safe(s.source)}｜支援單位：${safe(s.unit)}｜其他：${safe(s.other)}</div>`).join("")||'<p class="muted">尚無支援紀錄</p>';
 }
-$("loginButton").onclick=async()=>{try{await RTWardFirebase.signIn();}catch(e){status("Google 登入失敗："+(e.message||e),true);}};
+window.editArea=id=>{const a=db.areas.find(x=>x.id===id);let v=prompt("區域代碼",a.code);if(v===null)return;a.code=v.trim();v=prompt("區域名稱",a.name);if(v===null)return;a.name=v.trim();v=prompt("病房負責人（RT代碼或姓名）",a.lead);if(v===null)return;a.lead=v.trim();render()};
+window.toggleArea=id=>{const a=db.areas.find(x=>x.id===id);a.active=!a.active;render()};
+function deleteAreaById(id){
+ const a=db.areas.find(x=>x.id===id);
+ if(!a)return;
+ if(["w1","w2","w3","w4"].includes(a.id)){alert("W1、W2、W3、W4 為固定區域，不能移除。");return;}
+ if(!confirm(`確定移除新增區域「${a.name||a.code}」？此操作會一併移除該區域的測試查房排程。`))return;
+ db.areas=db.areas.filter(x=>x.id!==id);
+ db.rounds=db.rounds.filter(x=>x.area!==id);
+ render();
+}
+$("areaList").addEventListener("click",event=>{
+ const button=event.target.closest("[data-delete-area]");
+ if(!button)return;
+ event.preventDefault();
+ deleteAreaById(button.dataset.deleteArea);
+});
+$("addArea").onclick=()=>{let name=$("name").value.trim();if(!name)return alert("請填寫區域名稱");if(db.areas.some(a=>a.code.toLowerCase()===name.toLowerCase()))return alert("區域名稱不可重複");db.areas.push({id:"a"+Date.now(),code:name,name,lead:$("lead").value.trim(),floors:[],staff:[],active:$("active").value==="1",color:"#b9c9d5"});["name","lead"].forEach(x=>$(x).value="");render()};
+$("floorArea").onchange=()=>{let a=db.areas.find(x=>x.id===$("floorArea").value);$("floorNames").value=a.floors.join("、");$("floorLead").value=a.lead};
+$("saveFloors").onclick=()=>{let a=db.areas.find(x=>x.id===$("floorArea").value);if(!a)return;let names=$("floorNames").value.trim();a.floors=names?names.split(/[、,，]/).map(x=>x.trim()).filter(Boolean):[];a.lead=$("floorLead").value.trim();render();alert("已更新（僅限本次測試頁面）")};
+$("doctorChoice").onchange=()=>{$("doctorOtherWrap").classList.toggle("hidden",$("doctorChoice").value!=="其他")};
+$("addRound").onclick=()=>{let doctor=$("doctorChoice").value==="其他"?$("doctorOther").value.trim():$("doctorChoice").value;if(!doctor)return alert("請輸入其他醫師姓名");db.rounds.push({area:$("roundArea").value,day:+$("roundDay").value,doctor,time:$("roundTime").value,cycle:$("cycle").value});$("doctorOther").value="";$("doctorChoice").value="郭主任";$("doctorOtherWrap").classList.add("hidden");render()};
+$("addSupport").onclick=()=>{let code=$("supportCode").value.trim(),source=$("sourceArea").value.trim(),unit=$("targetUnit").value.trim();if(!code||!source||!unit)return alert("請填寫支援人員代碼、原區域及支援單位");db.supports.push({code,source,unit,other:$("other").value.trim()});["supportCode","sourceArea","targetUnit","other"].forEach(x=>$(x).value="");render()};
+$("reset").onclick=()=>{if(confirm("確定還原預設模擬資料？")){db=initial();render()}};
+document.querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{document.querySelectorAll("main>section.panel").forEach(s=>s.classList.add("hidden"));$(b.dataset.show).classList.remove("hidden")});
+// Navigation remains active; database mutation controls stay locked during verification.
+for(const id of ["name","lead","active","addArea","reset","floorNames","floorLead","saveFloors","roundDay","doctorChoice","doctorOther","roundTime","cycle","addRound","supportCode","sourceArea","targetUnit","other","addSupport"]){const el=$(id);if(el){el.disabled=true;el.title="正式 Firestore 寫入功能尚未完成驗證。";}}
+function updateAuth(user){$("accountStatus").textContent=user?"登入帳號："+(user.email||"Google 使用者"):"目前未登入";$("loginButton").disabled=!!user;$("logoutButton").disabled=!user;}
+$("loginButton").onclick=async()=>{try{await RTWardFirebase.signIn();}catch(e){status("登入失敗："+(e.message||e),true);}};
 $("logoutButton").onclick=async()=>{try{await RTWardFirebase.signOut();}catch(e){status("登出失敗："+(e.message||e),true);}};
 $("refreshButton").onclick=loadData;
-$("bootstrapButton").onclick=async()=>{
- const button=$("bootstrapButton"), result=$("bootstrapResult");
- if(!RTWardFirebase.isAdmin()){result.textContent="此操作僅限已驗證的 V2 管理者。";return;}
- const plan=[
-  {code:"W1",floors:["14F"]},
-  {code:"W2",floors:["12F","13F","15F"]},
-  {code:"W3",floors:["7F","8F","9F","10F","11F"]},
-  {code:"W4",floors:["5F","6F","西址"]}
- ];
- button.disabled=true; result.textContent="正在檢查正式資料，尚未開始寫入……";
- try{
-  const [existingAreas,existingFloors]=await Promise.all([
-   RTWardFirebase.getAreas({includeInactive:true}),
-   RTWardFirebase.getFloors({includeInactive:true})
-  ]);
-  const missingAreas=plan.filter(p=>!existingAreas.some(a=>a.code===p.code));
-  const resolvedAreas=plan.map((p,i)=>{
-   const found=existingAreas.find(a=>a.code===p.code);
-   return { ...p, id:found?.id||p.code, exists:!!found, sortOrder:i+1 };
-  });
-  const missingFloors=[];
-  for(const area of resolvedAreas){
-   area.floors.forEach((label,index)=>{
-    if(!existingFloors.some(f=>f.areaId===area.id&&f.label===label)){
-     missingFloors.push({areaId:area.id,label,sortOrder:index+1});
-    }
-   });
-  }
-  const preview=`檢查完成：區域缺少 ${missingAreas.length} 筆、樓層缺少 ${missingFloors.length} 筆。\n將新增 ${missingAreas.map(x=>x.code).join("、")||"無"}；樓層 ${missingFloors.map(x=>x.areaId+"／"+x.label).join("、")||"無"}。\n已存在的資料不會覆寫。是否繼續寫入正式 Firestore？`;
-  if(!window.confirm(preview)){result.textContent="已取消；未寫入任何資料。";return;}
-  let areaCount=0,floorCount=0;
-  for(const area of resolvedAreas){
-   if(!area.exists){
-    await RTWardFirebase.saveArea({id:area.id,area:{
-     area_code:area.code,area_name:area.code,active:true,sort_order:area.sortOrder,
-     staff_codes:[],lead_code:"",color:"#b9c9d5"
-    }});
-    areaCount++;
-   }
-  }
-  for(const floor of missingFloors){
-   await RTWardFirebase.saveFloor({id:`${floor.areaId}_${floor.label.replace(/[^A-Za-z0-9_-]/g,"_")}`,floor:{
-    area_id:floor.areaId,floor_label:floor.label,active:true,sort_order:floor.sortOrder
-   }});
-   floorCount++;
-  }
-  result.textContent=`寫入完成：新增區域 ${areaCount} 筆、樓層 ${floorCount} 筆。正在重新讀取驗證……`;
-  await loadData();
-  const [verifyAreas,verifyFloors]=await Promise.all([
-   RTWardFirebase.getAreas({includeInactive:true}),
-   RTWardFirebase.getFloors({includeInactive:true})
-  ]);
-  const checks=plan.map(p=>({code:p.code,area:verifyAreas.some(a=>a.code===p.code),floors:p.floors.every(label=>verifyFloors.some(f=>f.areaId===(verifyAreas.find(a=>a.code===p.code)?.id)&&f.label===label))}));
-  const passed=checks.every(x=>x.area&&x.floors);
-  result.textContent=passed
-   ?`驗證成功：4 個區域、12 個樓層均已存在。此次新增區域 ${areaCount} 筆、樓層 ${floorCount} 筆。`
-   :`寫入後驗證未完全通過：${checks.filter(x=>!x.area||!x.floors).map(x=>x.code).join("、")}；請保留畫面，不要重複操作。`;
- }catch(error){
-  result.textContent="建立或驗證失敗："+(error?.message||String(error))+"。已成功寫入的項目不會自動刪除；可重新檢查後再補缺漏。";
- }finally{button.disabled=false;}
-};
 RTWardFirebase.onAuthStateChanged(updateAuth);
-const panels=["areaPanel","floorPanel","roundPanel","coverPanel"];
-function showPanel(id){
- panels.forEach(panelId=>$(panelId).classList.toggle("hidden",panelId!==id));
- document.querySelectorAll("[data-show]").forEach(button=>{
-  const selected=button.dataset.show===id;
-  button.setAttribute("aria-selected",String(selected));
-  button.classList.toggle("secondary",!selected);
- });
-}
-document.querySelectorAll("[data-show]").forEach(button=>{
- button.addEventListener("click",()=>showPanel(button.dataset.show));
-});
-showPanel("areaPanel");
-// Write operations remain locked until the live Rules and each collection's
-// schema are verified. Navigation and read-only views remain fully usable.
-for(const id of ["name","lead","active","addArea","reset","floorNames","floorLead","saveFloors","roundArea","roundDay","doctorChoice","doctorOther","roundTime","cycle","addRound","supportCode","sourceArea","targetUnit","other","addSupport"]){
- const el=$(id); if(el){el.disabled=true;el.title="正式 Firestore 寫入功能尚未完成驗證，目前採唯讀模式。";}
-}
-$("roundPanel").innerHTML='<h3>查房排程</h3><p class="muted">目前已恢復查房排程面板。正式排程資料尚未讀取或驗證，因此不顯示模擬資料；新增及修改暫停。</p><div id="roundList"></div>';
-$("coverPanel").innerHTML='<h3>跨區支援／Cover</h3><p class="muted">目前已恢復跨區支援面板。正式支援資料尚未讀取或驗證，因此不顯示模擬資料；新增及修改暫停。</p><div id="supportList"></div>';
 await loadData();
 </script></body></html>
