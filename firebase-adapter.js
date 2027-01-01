@@ -3,8 +3,8 @@
  * SDK: Firebase JavaScript CDN 13.5.1
  *
  * This module is intentionally separate from index.html.
- * It does not publish Firestore Rules or write/migrate Firestore data.
- * Firestore operations will fail until reviewed Rules are deployed.
+ * It provides authenticated reads and audited batch-write methods.
+ * It never deploys Firestore Rules or migrates production data.
  */
 
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
