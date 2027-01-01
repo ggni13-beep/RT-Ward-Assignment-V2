@@ -221,3 +221,53 @@ test("support request update preserves original requested_by", async () => {
     updated_by: adminUid
   }));
 });
+
+test("date validation accepts real Gregorian dates and rejects impossible dates", async () => {
+  const db = adminDb();
+  const base = {
+    area_id: "w1",
+    weekday: 2,
+    recurrence: "weekly",
+    interval: 1,
+    end_date: null,
+    physician: "Test physician",
+    planned_time: "13:30",
+    active: true,
+    updated_by: adminUid
+  };
+
+  await assertSucceeds(setDoc(doc(db, "roundSchedules/date-valid-leap"), {
+    ...base, start_date: "2028-02-29"
+  }));
+  await assertFails(setDoc(doc(db, "roundSchedules/date-invalid-leap"), {
+    ...base, start_date: "2027-02-29"
+  }));
+  await assertFails(setDoc(doc(db, "roundSchedules/date-invalid-month"), {
+    ...base, start_date: "2027-13-01"
+  }));
+  await assertFails(setDoc(doc(db, "roundSchedules/date-invalid-day"), {
+    ...base, start_date: "2027-04-31"
+  }));
+});
+
+test("optional created_at and updated_at fields require Firestore timestamps", async () => {
+  const db = adminDb();
+  const base = {
+    area_code: "W7",
+    area_name: "W7",
+    active: true,
+    sort_order: 7,
+    staff_codes: ["A"],
+    updated_by: adminUid
+  };
+
+  await assertSucceeds(setDoc(doc(db, "areas/timestamp-valid"), {
+    ...base, created_at: serverTimestamp(), updated_at: serverTimestamp()
+  }));
+  await assertFails(setDoc(doc(db, "areas/timestamp-invalid-string"), {
+    ...base, created_at: "2027-01-01T00:00:00Z"
+  }));
+  await assertFails(setDoc(doc(db, "areas/timestamp-invalid-number"), {
+    ...base, updated_at: 1798761600
+  }));
+});
