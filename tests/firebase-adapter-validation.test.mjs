@@ -6,7 +6,8 @@ import {
   isHexColor,
   isValidTime,
   isRecurrence,
-  isSupportStatus
+  isSupportStatus,
+  mergePreservedFields
 } from "../firebase-adapter-validation.js";
 
 test("Gregorian date validation accepts valid dates", () => {
@@ -60,4 +61,57 @@ test("support status values are restricted to supported options", () => {
   }
   assert.equal(isSupportStatus("pending"), false);
   assert.equal(isSupportStatus(null), false);
+});
+
+test("area edit preserves legacy optional fields omitted by the edit form", () => {
+  const existing = {
+    area_code: "W1",
+    area_name: "舊名稱",
+    staff_codes: ["A", "B"],
+    floors: ["14F", "15F"],
+    support_staff_codes: ["C"],
+    lead_code: "A",
+    color: "#123456"
+  };
+  const edited = mergePreservedFields(existing, {
+    area_code: "W1",
+    area_name: "新名稱",
+    staff_codes: ["A", "B"],
+    lead_code: "B",
+    color: "#654321"
+  }, ["floors", "support_staff_codes"]);
+
+  assert.deepEqual(edited.floors, ["14F", "15F"]);
+  assert.deepEqual(edited.support_staff_codes, ["C"]);
+  assert.deepEqual(edited.staff_codes, ["A", "B"]);
+  assert.equal(edited.lead_code, "B");
+  assert.equal(edited.color, "#654321");
+  assert.equal(edited.area_name, "新名稱");
+});
+
+test("explicitly supplied optional area fields replace existing values", () => {
+  const edited = mergePreservedFields({
+    floors: ["14F"],
+    support_staff_codes: ["C"]
+  }, {
+    floors: ["16F"],
+    support_staff_codes: []
+  }, ["floors", "support_staff_codes"]);
+
+  assert.deepEqual(edited.floors, ["16F"]);
+  assert.deepEqual(edited.support_staff_codes, []);
+});
+
+test("preservation does not add absent legacy fields to new areas", () => {
+  const created = mergePreservedFields(null, {
+    area_code: "W5",
+    area_name: "W5",
+    staff_codes: ["D"]
+  }, ["floors", "support_staff_codes"]);
+
+  assert.deepEqual(created, {
+    area_code: "W5",
+    area_name: "W5",
+    staff_codes: ["D"]
+  });
 });
