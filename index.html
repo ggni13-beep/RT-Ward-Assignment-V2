@@ -154,13 +154,19 @@ function updateAuth(user){
 let publicSupportBackfillDone=false;
 RTWardFirebase.onAuthStateChanged(async user=>{
  updateAuth(user);
- let backfilled=0;
+ let synced=0;
+ let syncError=null;
  if(user?.isAdmin&&!publicSupportBackfillDone){
-  publicSupportBackfillDone=true;
-  try{backfilled=await RTWardFirebase.syncPublicSupportStatuses()}
-  catch(error){console.warn("公開支援紀錄補齊未完成：",error)}
+  try{
+   synced=await RTWardFirebase.syncPublicSupportStatuses();
+   publicSupportBackfillDone=true;
+  }catch(error){
+   syncError=error;
+   console.warn("公開支援紀錄同步失敗：",error);
+  }
  }
  await loadData();
- if(backfilled>0)status("已同步 "+backfilled+" 筆公開跨區支援紀錄；非管理者可讀取啟用中的支援卡片。");
+ if(syncError)status("公開跨區支援紀錄同步失敗："+(syncError.message||syncError)+"；請檢查 Firestore publicSupportStatus 寫入規則。",true);
+ else if(synced>0)status("已同步 "+synced+" 筆公開跨區支援紀錄；非管理者可讀取啟用中的支援卡片。");
 });
 </script></body></html>
