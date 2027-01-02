@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050505">
+<meta name="description" content="RT 病房區域配置 V2 系統入口：GitHub Pages 測試版與 Firebase Hosting 正式版。">
+<title>RT 病房區域配置 V2｜系統入口</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#050505;color:#f7f7f7;display:grid;place-items:center;padding:24px}
+main{width:min(100%,760px);display:grid;gap:22px}
+header{text-align:center;margin-bottom:4px}
+h1{font-size:clamp(1.65rem,5vw,2.6rem);margin:0 0 8px;letter-spacing:.04em}
+header p{margin:0;color:#aaa;font-size:1rem}
+.card{border:1px solid #454545;border-radius:24px;padding:clamp(20px,4vw,32px);background:#080808;box-shadow:0 10px 30px #0008}
+.card-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.symbol{font-size:2rem;width:52px;text-align:center}
+.heading{flex:1;min-width:190px}
+.heading h2{font-size:clamp(1.2rem,4vw,1.65rem);margin:0}
+.heading p{margin:4px 0 0;color:#c7c7c7}
+.status{font-size:.88rem;font-weight:700;color:#00d56a;background:#062b18;border:1px solid #075c31;border-radius:999px;padding:8px 13px}
+.kind{font-size:clamp(1.8rem,5vw,2.4rem);font-weight:800;margin:24px 0 16px}
+.github .kind{color:#cf82f5}
+.firebase .kind{color:#ffb21a}
+a.launch{min-height:68px;border-radius:999px;background:#f5f5f5;color:#111;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:12px;padding:16px 22px;font-size:clamp(1.05rem,3.7vw,1.5rem);font-weight:800;text-align:center;transition:transform .15s,background .15s}
+a.launch:hover{background:#fff;transform:translateY(-2px)}
+a.launch:focus-visible{outline:4px solid #60a5fa;outline-offset:4px}
+.url{color:#cfcfcf;overflow-wrap:anywhere;font-size:.95rem;margin:-4px 0 16px}
+footer{text-align:center;color:#888;font-size:.85rem;padding:4px 0 12px}
+@media(max-width:480px){body{padding:16px}.card{border-radius:19px}.status{margin-left:66px}.symbol{width:42px}.card-head{gap:10px}a.launch{min-height:62px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>RT 病房區域配置 V2</h1>
+<p>系統入口｜請依需求選擇開啟版本</p>
+</header>
+<section class="card github" aria-labelledby="github-title">
+<div class="card-head">
+<div class="symbol" aria-hidden="true">◉</div>
+<div class="heading"><h2 id="github-title">RT 病房區域配置 V2</h2><p>GitHub Pages（測試版／開發備援）</p></div>
+<span class="status">已更新・可使用</span>
+</div>
+<div class="kind">GitHub Pages</div>
+<a class="launch" href="https://ggni13-beep.github.io/RT-Ward-Assignment-V2/" target="_blank" rel="noopener noreferrer">
+<span aria-hidden="true">↗</span> 開啟 GitHub 測試網頁
+</a>
+</section>
+<section class="card firebase" aria-labelledby="firebase-title">
+<div class="card-head">
+<div class="symbol" aria-hidden="true">🔥</div>
+<div class="heading"><h2 id="firebase-title">RT 病房區域配置 V2</h2><p>Firebase Hosting（正式版・建議日常使用）</p></div>
+<span class="status">正式入口・穩定</span>
+</div>
+<div class="kind">Web App</div>
+<div class="url">rt-ward-assignment-v2.web.app</div>
+<a class="launch" href="https://rt-ward-assignment-v2.web.app/" target="_blank" rel="noopener noreferrer">
+<span aria-hidden="true">↗</span> 開啟 Web App 正式網頁
+</a>
+</section>
+<footer>RT 病房區域配置 V2｜手機與電腦皆可使用</footer>
+</main>
+</body>
+</html>
