@@ -188,7 +188,7 @@ service cloud.firestore {
       allow create, update: if isAdmin() &&
         request.resource.data.keys().hasOnly([
           'area_id','weekday','recurrence','interval','start_date','end_date',
-          'physician','planned_time','active','created_at','updated_at','updated_by'
+          'physician','planned_time','active','skip_date','created_at','updated_at','updated_by'
         ]) &&
         request.resource.data.keys().hasAll([
           'area_id','weekday','recurrence','interval','start_date','end_date',
@@ -211,6 +211,7 @@ service cloud.firestore {
         request.resource.data.physician.size() <= 60 &&
         validTime(request.resource.data.planned_time) &&
         request.resource.data.active is bool &&
+        (!('skip_date' in request.resource.data) || request.resource.data.skip_date == null || validDate(request.resource.data.skip_date)) &&
         validUpdatedBy(request.resource.data) &&
         validOptionalTimestamps(request.resource.data);
       allow delete: if false;
