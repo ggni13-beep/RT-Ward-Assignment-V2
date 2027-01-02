@@ -66,7 +66,7 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 <div class="notice admin-only hidden" id="adminModeNotice"><b>目前模式：</b>Firebase 正式資料整合。管理者可新增、修改及停用資料；操作會留下稽核紀錄。</div>
 </main>
 <script type="module">
-import { RTWardFirebase } from "./firebase-adapter.js";
+import { RTWardFirebase } from "./firebase-adapter.js?v=20270102-auth-popup-1";
 let db={areas:[],rounds:[],supports:[],floors:[]};
 const $=id=>document.getElementById(id);
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
