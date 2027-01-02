@@ -67,7 +67,7 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 </main>
 <script type="module">
 import { RTWardFirebase } from "./firebase-adapter.js?v=20270102-hosting-auth-domain-1";
-let db={areas:[],rounds:[],supports:[],floors:[]};
+let db={areas:[],rounds:[],roundExceptions:[],supports:[],floors:[]};
 const $=id=>document.getElementById(id);
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
@@ -81,21 +81,21 @@ async function loadData(){
  status("正在讀取 Firebase 正式資料……");
  try{
   const isAdmin=RTWardFirebase.isAdmin();
-  const [areas,floors,rounds]=await Promise.all([
+  const [areas,floors,rounds,roundExceptions]=await Promise.all([
    RTWardFirebase.getAreas({includeInactive:isAdmin}),RTWardFirebase.getFloors({includeInactive:isAdmin}),
-   RTWardFirebase.getRoundSchedules({includeInactive:isAdmin})
+   RTWardFirebase.getRoundSchedules({includeInactive:isAdmin}),isAdmin?RTWardFirebase.getRoundExceptions({fromDate:today()}):Promise.resolve([])
   ]);
   // Admins read private details; public visitors read the display-safe projection.
   // Bulk reconciliation is deliberately not run on every page load.
   const supports=isAdmin?await RTWardFirebase.getSupportRequests():await RTWardFirebase.getPublicSupportStatus();
   db.areas=areas.map(a=>({...a,floors:floors.filter(f=>f.areaId===a.id&&f.active).map(f=>f.label).length?floors.filter(f=>f.areaId===a.id&&f.active).map(f=>f.label):a.floors}));
-  db.floors=floors;db.rounds=rounds;db.supports=supports;render();
+  db.floors=floors;db.rounds=rounds;db.roundExceptions=roundExceptions;db.supports=supports;render();
   status("讀取完成："+areas.filter(a=>a.active).length+" 個啟用區域、"+floors.filter(f=>f.active).length+" 個啟用樓層、"+rounds.filter(x=>x.active).length+" 筆查房排程、"+supports.length+" 筆支援紀錄。");
  }catch(e){status("Firebase 讀取失敗："+(e.message||e),true)}
 }
 function render(){
  const active=db.areas.filter(a=>a.active);
- $("cards").innerHTML=active.map(a=>`<article class="card" style="border-top-color:${safe(a.color)}"><h2>${safe(a.code)}</h2><div class="muted">${safe(a.floors.join("・")||"尚未設定樓層")}</div><div class="chips">${(a.lead||a.staff?.[0])?`<span class="chip">負責人：${safe(a.lead||a.staff[0])}</span>`:""}</div>${(()=>{const r=db.rounds.filter(x=>x.area===a.id&&x.active).sort((x,y)=>String(y.updatedAt||y.startDate||"").localeCompare(String(x.updatedAt||x.startDate||"")))[0];return r?`<div class="item">查房｜${days[r.day]||""} ${r.skipDate&&r.skipDate>=today()?`<span class="red">暫停查房一次（${safe(r.skipDate)}）</span>`:safe(r.time)}｜${safe(r.doctor)}</div>`:""})()}</article>`).join("");
+ $("cards").innerHTML=active.map(a=>`<article class="card" style="border-top-color:${safe(a.color)}"><h2>${safe(a.code)}</h2><div class="muted">${safe(a.floors.join("・")||"尚未設定樓層")}</div><div class="chips">${(a.lead||a.staff?.[0])?`<span class="chip">負責人：${safe(a.lead||a.staff[0])}</span>`:""}</div>${(()=>{const r=db.rounds.filter(x=>x.area===a.id&&x.active).sort((x,y)=>String(y.updatedAt||y.startDate||"").localeCompare(String(x.updatedAt||x.startDate||"")))[0];const paused=r&&db.roundExceptions.find(x=>x.scheduleId===r.id&&x.action==="cancel"&&x.date>=today());return r?`<div class="item">查房｜${days[r.day]||""} ${paused?`<span class="red">暫停查房一次（${safe(paused.date)}）</span>`:safe(r.time)}｜${safe(r.doctor)}</div>`:""})()}</article>`).join("");
  const activeSupports=db.supports.filter(s=>s.status!=="closed"); $("supportSummary").innerHTML=activeSupports.length?activeSupports.map(s=>`<div class="cover-row"><div class="cover">支援人員：${safe(s.staff?.join("、")||"未填")}｜原區域：${safe(s.sourceAreaId)}｜支援單位：${safe(s.areaId)}${s.reason?"｜支援內容："+safe(s.reason):""}｜日期：${safe(s.date)}</div><button class="danger" data-close-support="${safe(s.id)}">刪除</button></div>`).join(""):"<span class=\"muted\">目前沒有啟用中的跨區支援紀錄</span>";
  $("areaList").innerHTML=db.areas.filter(a=>a.active||["W1","W2","W3","W4"].includes(String(a.code||"").trim().toUpperCase())).map(a=>`<div class="item"><b>${safe(a.name||a.code)}</b>｜負責人：${safe(a.lead||"未設定")}｜${a.active?"啟用":"停用"} <button class="secondary" data-edit-area="${safe(a.id)}">編輯</button> <button class="${a.active?"danger":"secondary"}" data-toggle-area="${safe(a.id)}">${a.active?"停用":"啟用"}</button> ${["W1","W2","W3","W4"].includes(String(a.code||"").trim().toUpperCase())?"":`<button class="danger" data-remove-area="${safe(a.id)}">移除</button>`}</div>`).join("");
  fillSelect("floorArea");fillSelect("roundArea");syncRoundForm();
@@ -159,7 +159,7 @@ $("addRound").onclick=async()=>{
    if(!primary)throw new Error(matches.length>1?"此區域及醫師有多筆查房排程，請先選擇正確星期。":"找不到此區域及醫師的既有查房排程；請先設定原定時間。");
    const interval=primary.interval||1;
    const skipDate=nextRoundOccurrence(primary.day,primary.cycle,primary.startDate,interval);
-   await RTWardFirebase.saveRoundSchedule({id:primary.id,schedule:{area_id:primary.area,weekday:primary.day,recurrence:primary.cycle==="自訂"?"custom":"weekly",interval:primary.cycle==="自訂"?interval:1,start_date:primary.startDate||today(),end_date:primary.endDate??null,physician:primary.doctor,planned_time:primary.time,active:true,skip_date:skipDate}});
+   await RTWardFirebase.saveRoundException({exception:{schedule_id:primary.id,area_id:primary.area,date:skipDate,action:"cancel",physician:primary.doctor,planned_time:primary.time,note:"暫停查房一次"}});
    $("roundTime").value="";$("roundTime").classList.remove("round-time-input-pause");await loadData();syncRoundForm();
    status("已暫停 "+skipDate+" 這一次查房；原排程保留，下一次依原時間恢復。");return;
   }
