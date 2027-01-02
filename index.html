@@ -51,7 +51,7 @@ button.secondary{background:#e8eef2;color:#243b4c}button.danger{background:#a34b
 <label>區域<select id="roundArea"></select></label>
 <label>星期<select id="roundDay"><option value="1">W1</option><option value="2">W2</option><option value="3">W3</option><option value="4">W4</option><option value="5">W5</option></select></label>
 <label>醫師<select id="doctorChoice"><option value="郭主任">郭主任</option><option value="廖醫師">廖醫師</option><option value="其他">其他（手動輸入）</option></select></label><label id="doctorOtherWrap" class="hidden">其他醫師姓名<input id="doctorOther" name="v2_other_doctor" placeholder="請輸入醫師姓名" autocomplete="off" spellcheck="false"></label><label>時間<div class="round-time-control"><input id="roundTime" type="text" value="" placeholder="手動輸入 4 位數，例如 1030" inputmode="numeric" maxlength="10" autocomplete="off"><div class="round-time-menu"><button type="button" id="roundTimeOptionsToggle" aria-label="時間選項" aria-expanded="false">▾</button><div id="roundTimeOptions" class="round-time-options hidden"><button type="button" id="pauseRoundOnce" class="round-pause-option">暫停查房一次</button></div></div></div></label>
-<label>週期<select id="cycle"><option>每週</option><option>隔週</option><option>每月</option></select></label>
+<label>週期<select id="cycle"><option value="weekly">每週</option><option value="custom">自訂頻率</option></select><input id="customInterval" type="number" min="2" max="52" step="1" placeholder="每幾週一次" class="hidden" style="margin-top:5px"></label>
 </div><button id="addRound">儲存／覆蓋查房時間</button>
 </section>
 <section id="coverPanel" class="panel admin-only hidden">
@@ -71,7 +71,7 @@ let db={areas:[],rounds:[],supports:[],floors:[]};
 const $=id=>document.getElementById(id);
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
- function nextRoundOccurrence(day,cycle,startDate){const base=new Date();base.setHours(0,0,0,0);const start=startDate?new Date(startDate+"T00:00:00"):base;for(let offset=1;offset<=370;offset++){const d=new Date(base);d.setDate(base.getDate()+offset);const weekday=d.getDay()||7;if(weekday!==day||d<start)continue;const elapsed=Math.floor((d-start)/86400000);if(cycle==="每週"||cycle==="每月"||(cycle==="隔週"&&Math.floor(elapsed/7)%2===0))return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}throw new Error("無法計算下一次查房日期，請檢查排程週期與起始日期。")}
+ function nextRoundOccurrence(day,cycle,startDate,interval=1){const base=new Date();base.setHours(0,0,0,0);const start=startDate?new Date(startDate+"T00:00:00"):base;for(let offset=1;offset<=370;offset++){const d=new Date(base);d.setDate(base.getDate()+offset);const weekday=d.getDay()||7;if(weekday!==day||d<start)continue;const elapsedWeeks=Math.floor((d-start)/86400000/7);if(cycle==="每週"||cycle==="weekly"||((cycle==="自訂"||cycle==="custom")&&elapsedWeeks%Math.max(1,interval)===0))return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}throw new Error("無法計算下一次查房日期，請檢查週期與頻率設定。")}
 const status=(message,isError=false)=>{$("status").innerHTML="<b>"+(isError?"操作狀態：":"連線狀態：")+"</b>"+safe(message);$("status").style.background=isError?"#fff0f0":"#fff5d9"};
 const fixedIds=["w1","w2","w3","w4"];
 const days=["","W1","W2","W3","W4","W5"];
@@ -98,7 +98,7 @@ function render(){
  $("cards").innerHTML=active.map(a=>`<article class="card" style="border-top-color:${safe(a.color)}"><h2>${safe(a.code)}</h2><div class="muted">${safe(a.floors.join("・")||"尚未設定樓層")}</div><div class="chips">${(a.lead||a.staff?.[0])?`<span class="chip">負責人：${safe(a.lead||a.staff[0])}</span>`:""}</div>${(()=>{const r=db.rounds.filter(x=>x.area===a.id&&x.active).sort((x,y)=>String(y.updatedAt||y.startDate||"").localeCompare(String(x.updatedAt||x.startDate||"")))[0];return r?`<div class="item">查房｜${days[r.day]||""} ${r.skipDate&&r.skipDate>=today()?`<span class="red">暫停查房一次（${safe(r.skipDate)}）</span>`:safe(r.time)}｜${safe(r.doctor)}</div>`:""})()}</article>`).join("");
  const activeSupports=db.supports.filter(s=>s.status!=="closed"); $("supportSummary").innerHTML=activeSupports.length?activeSupports.map(s=>`<div class="cover-row"><div class="cover">支援人員：${safe(s.staff?.join("、")||"未填")}｜原區域：${safe(s.sourceAreaId)}｜支援單位：${safe(s.areaId)}${s.reason?"｜支援內容："+safe(s.reason):""}｜日期：${safe(s.date)}</div><button class="danger" data-close-support="${safe(s.id)}">刪除</button></div>`).join(""):"<span class=\"muted\">目前沒有啟用中的跨區支援紀錄</span>";
  $("areaList").innerHTML=db.areas.filter(a=>a.active||["W1","W2","W3","W4"].includes(String(a.code||"").trim().toUpperCase())).map(a=>`<div class="item"><b>${safe(a.name||a.code)}</b>｜負責人：${safe(a.lead||"未設定")}｜${a.active?"啟用":"停用"} <button class="secondary" data-edit-area="${safe(a.id)}">編輯</button> <button class="${a.active?"danger":"secondary"}" data-toggle-area="${safe(a.id)}">${a.active?"停用":"啟用"}</button> ${["W1","W2","W3","W4"].includes(String(a.code||"").trim().toUpperCase())?"":`<button class="danger" data-remove-area="${safe(a.id)}">移除</button>`}</div>`).join("");
- fillSelect("floorArea");fillSelect("roundArea");
+ fillSelect("floorArea");fillSelect("roundArea");syncRoundForm();
  const selected=db.areas.find(a=>a.id===$("floorArea").value);
  if(selected){$("floorNames").value=selected.floors.join("、");$("floorLead").value=selected.lead||""}
  $("floorList").innerHTML=db.areas.filter(a=>a.active).map(a=>`<div class="item">${safe(a.code)}：${safe(a.floors.join("、")||"無樓層")}｜負責人：${safe(a.lead||"未設定")}</div>`).join("");
@@ -124,12 +124,55 @@ $("saveFloors").onclick=async()=>{try{requireAdmin();const a=db.areas.find(x=>x.
  await RTWardFirebase.saveArea({id:a.id,area:{area_code:a.code,area_name:a.name,active:a.active,sort_order:a.sortOrder,staff_codes:a.staff||[],lead_code:$("floorLead").value.trim(),color:a.color}});
  await loadData();status("樓層及病房負責人已儲存。");
  }catch(e){status(e.message||e,true);alert(e.message||e)}};
-$("doctorChoice").onchange=()=>{$("doctorOtherWrap").classList.toggle("hidden",$("doctorChoice").value!=="其他")};
+function syncRoundForm(){
+ const areaId=$("roundArea").value;
+ const doctor=$("doctorChoice").value==="其他"?$("doctorOther").value.trim():$("doctorChoice").value;
+ const matches=db.rounds.filter(r=>r.active&&r.area===areaId&&r.doctor===doctor).sort((a,b)=>String(b.updatedAt||b.startDate||"").localeCompare(String(a.updatedAt||a.startDate||"")));
+ const chosen=matches.find(r=>r.day===Number($("roundDay").value))||(matches.length===1?matches[0]:null);
+ if(chosen){$("roundDay").value=String(chosen.day);$("roundTime").value=chosen.time.replace(":","");$("roundTime").classList.remove("round-time-input-pause");$("cycle").value=chosen.cycle==="自訂"?"custom":"weekly";$("customInterval").value=chosen.cycle==="自訂"?String(chosen.interval||2):"";$("customInterval").classList.toggle("hidden",chosen.cycle!=="自訂")}
+ else{$("roundTime").value="";$("roundTime").classList.remove("round-time-input-pause");$("cycle").value="weekly";$("customInterval").value="";$("customInterval").classList.add("hidden")}
+}
+$("doctorChoice").onchange=()=>{$("doctorOtherWrap").classList.toggle("hidden",$("doctorChoice").value!=="其他");syncRoundForm()};
+$("doctorOther").addEventListener("change",syncRoundForm);
+$("roundArea").onchange=syncRoundForm;
+$("roundDay").onchange=syncRoundForm;
+$("cycle").onchange=()=>{$("customInterval").classList.toggle("hidden",$("cycle").value!=="custom")};
 $("roundTimeOptionsToggle").onclick=()=>{const menu=$("roundTimeOptions"),opening=menu.classList.contains("hidden");menu.classList.toggle("hidden",!opening);$("roundTimeOptionsToggle").setAttribute("aria-expanded",String(opening))};
 $("pauseRoundOnce").onclick=()=>{$("roundTime").value="暫停查房一次";$("roundTime").classList.add("round-time-input-pause");$("roundTimeOptions").classList.add("hidden");$("roundTimeOptionsToggle").setAttribute("aria-expanded","false")};
-$("roundTime").addEventListener("input",()=>{if($("roundTime").value!=="暫停查房一次")$("roundTime").classList.remove("round-time-input-pause")});
+$("roundTime").addEventListener("focus",()=>{if($("roundTime").value==="暫停查房一次"){$("roundTime").value="";$("roundTime").classList.remove("round-time-input-pause")}});
+$("roundTime").addEventListener("input",()=>{$("roundTime").classList.remove("round-time-input-pause")});
 document.addEventListener("click",e=>{if(!e.target.closest(".round-time-menu")){$("roundTimeOptions").classList.add("hidden");$("roundTimeOptionsToggle").setAttribute("aria-expanded","false")}});
-$("addRound").onclick=async()=>{try{requireAdmin();const areaId=$("roundArea").value,day=Number($("roundDay").value),doctor=$("doctorChoice").value==="其他"?$("doctorOther").value.trim():$("doctorChoice").value,raw=$("roundTime").value.trim(),cycle=$("cycle").value,recurrence=cycle==="每週"?"weekly":cycle==="隔週"?"biweekly":"monthly";if(!doctor)throw new Error("請輸入其他醫師姓名。");const existing=db.rounds.filter(r=>r.active&&r.area===areaId&&r.day===day&&r.doctor===doctor);const primary=existing[0];if(raw==="暫停查房一次"){if(!primary)throw new Error("找不到此區域、星期及醫師的既有查房排程；請先設定原定時間。");const skipDate=nextRoundOccurrence(day,primary.cycle,primary.startDate);await RTWardFirebase.saveRoundSchedule({id:primary.id,schedule:{area_id:areaId,weekday:day,recurrence:primary.cycle==="每週"?"weekly":primary.cycle==="隔週"?"biweekly":"monthly",interval:primary.interval||1,start_date:primary.startDate||today(),end_date:primary.endDate??null,physician:doctor,planned_time:primary.time,active:true,skip_date:skipDate}});$("roundTime").value="";$("roundTime").classList.remove("round-time-input-pause");$("doctorOther").value="";$("doctorChoice").value="郭主任";$("doctorOtherWrap").classList.add("hidden");await loadData();status("已暫停 "+skipDate+" 這一次查房；原排程保留，下一次依原時間恢復。");return;}const digits=raw.replace(":","");if(!/^[0-9]{4}$/.test(digits))throw new Error("時間請輸入 4 位數或 HH:mm，例如 1030 或 10:30。");const time=digits.slice(0,2)+":"+digits.slice(2);if(Number(digits.slice(0,2))>23||Number(digits.slice(2))>59)throw new Error("時間超出 24 小時制範圍，請輸入例如 1030。");const payload={area_id:areaId,weekday:day,recurrence,interval:cycle==="隔週"?2:1,start_date:primary?.startDate||today(),end_date:null,physician:doctor,planned_time:time,active:true,skip_date:null};await RTWardFirebase.saveRoundSchedule({id:primary?.id||null,schedule:payload});for(const duplicate of existing.slice(1)){await RTWardFirebase.saveRoundSchedule({id:duplicate.id,schedule:{area_id:duplicate.area,weekday:duplicate.day,recurrence:duplicate.cycle==="每週"?"weekly":duplicate.cycle==="隔週"?"biweekly":"monthly",interval:duplicate.interval||1,start_date:duplicate.startDate||today(),end_date:duplicate.endDate??null,physician:duplicate.doctor,planned_time:duplicate.time,active:false,skip_date:duplicate.skipDate||null}})}$("roundTime").value="";$("roundTime").classList.remove("round-time-input-pause");$("doctorOther").value="";$("doctorChoice").value="郭主任";$("doctorOtherWrap").classList.add("hidden");await loadData();status("已儲存 "+time+"；僅更新指定區域、星期及醫師的排程。")}catch(e){status(e.message||e,true);alert(e.message||e)}}
+$("addRound").onclick=async()=>{
+ try{
+  requireAdmin();
+  const areaId=$("roundArea").value,selectedDay=Number($("roundDay").value);
+  const doctor=$("doctorChoice").value==="其他"?$("doctorOther").value.trim():$("doctorChoice").value;
+  const raw=$("roundTime").value.trim(),cycle=$("cycle").value;
+  const customInterval=cycle==="custom"?Number($("customInterval").value):1;
+  if(!doctor)throw new Error("請輸入其他醫師姓名。");
+  if(cycle==="custom"&&(!Number.isInteger(customInterval)||customInterval<2||customInterval>52))throw new Error("自訂頻率請輸入 2 至 52 週的整數。");
+  const matches=db.rounds.filter(r=>r.active&&r.area===areaId&&r.doctor===doctor);
+  const exact=matches.filter(r=>r.day===selectedDay);
+  let primary=exact[0]||null;
+  if(raw==="暫停查房一次"){
+   if(!primary&&matches.length===1)primary=matches[0];
+   if(!primary)throw new Error(matches.length>1?"此區域及醫師有多筆查房排程，請先選擇正確星期。":"找不到此區域及醫師的既有查房排程；請先設定原定時間。");
+   const interval=primary.interval||1;
+   const skipDate=nextRoundOccurrence(primary.day,primary.cycle,primary.startDate,interval);
+   await RTWardFirebase.saveRoundSchedule({id:primary.id,schedule:{area_id:primary.area,weekday:primary.day,recurrence:primary.cycle==="自訂"?"custom":"weekly",interval:primary.cycle==="自訂"?interval:1,start_date:primary.startDate||today(),end_date:primary.endDate??null,physician:primary.doctor,planned_time:primary.time,active:true,skip_date:skipDate}});
+   $("roundTime").value="";$("roundTime").classList.remove("round-time-input-pause");await loadData();syncRoundForm();
+   status("已暫停 "+skipDate+" 這一次查房；原排程保留，下一次依原時間恢復。");return;
+  }
+  const digits=raw.replace(":","");
+  if(!/^[0-9]{4}$/.test(digits))throw new Error("時間請輸入 4 位數或 HH:mm，例如 1030 或 10:30。");
+  const time=digits.slice(0,2)+":"+digits.slice(2);
+  if(Number(digits.slice(0,2))>23||Number(digits.slice(2))>59)throw new Error("時間超出 24 小時制範圍，請輸入例如 1030。");
+  const payload={area_id:areaId,weekday:selectedDay,recurrence:cycle,interval:cycle==="custom"?customInterval:1,start_date:primary?.startDate||today(),end_date:null,physician:doctor,planned_time:time,active:true,skip_date:null};
+  await RTWardFirebase.saveRoundSchedule({id:primary?.id||null,schedule:payload});
+  for(const duplicate of exact.slice(1)){await RTWardFirebase.saveRoundSchedule({id:duplicate.id,schedule:{area_id:duplicate.area,weekday:duplicate.day,recurrence:duplicate.cycle==="自訂"?"custom":"weekly",interval:duplicate.interval||1,start_date:duplicate.startDate||today(),end_date:duplicate.endDate??null,physician:duplicate.doctor,planned_time:duplicate.time,active:false,skip_date:duplicate.skipDate||null}})}
+  $("roundTime").value="";$("roundTime").classList.remove("round-time-input-pause");await loadData();syncRoundForm();status("已儲存 "+time+"；僅更新指定區域、星期及醫師的排程。");
+ }catch(e){status(e.message||e,true);alert(e.message||e)}
+};
 function closeSupportHandler(e){const button=e.target.closest("[data-close-support]");if(!button)return;(async()=>{try{requireAdmin();const item=db.supports.find(s=>s.id===button.dataset.closeSupport);if(!item)return;if(!confirm("確定結束這筆跨區支援／Cover？結束後將從啟用清單隱藏，歷史紀錄仍保留。"))return;await RTWardFirebase.saveSupportRequest({id:item.id,request:{area_id:item.areaId,source_area_id:item.sourceAreaId,date:item.date,status:"closed",reason:item.reason||"",support_staff_codes:item.staff||[]}});await loadData()}catch(err){status(err.message||err,true);alert(err.message||err)}})()}
 $("supportSummaryPanel").addEventListener("click",closeSupportHandler);
 $("supportList").addEventListener("click",closeSupportHandler);
