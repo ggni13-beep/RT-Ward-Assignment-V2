@@ -301,7 +301,6 @@ export const RTWardFirebase = Object.freeze({
   },
 
   async getRoundExceptions({ fromDate = null } = {}) {
-    if (!this.isAdmin()) throw new Error("查房例外紀錄僅限管理者讀取。");
     const source = collection(db, "roundExceptions");
     const snapshot = await getDocs(source);
     return snapshot.docs.map(mapRoundException)
@@ -370,7 +369,7 @@ export const RTWardFirebase = Object.freeze({
       note: String(exception.note || "暫停查房一次")
     };
     if (!fields.schedule_id || !fields.area_id || !isValidDate(fields.date) ||
-        fields.action !== "cancel" || fields.physician.length > 60 ||
+        !["cancel", "restore"].includes(fields.action) || fields.physician.length > 60 ||
         (fields.planned_time !== "" && !isValidTime(fields.planned_time)) ||
         fields.note.length > 300) {
       throw new Error("單次查房例外資料不符合規格。");
