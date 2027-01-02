@@ -28,12 +28,11 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
-// Use Firebase Hosting's own origin for Auth helpers when served from web.app.
-// Keep the existing firebaseapp.com auth domain on GitHub Pages as a fallback.
-const currentHost = globalThis.location?.hostname?.toLowerCase() || "";
-const authDomain = currentHost === "rt-ward-assignment-v2.web.app"
-  ? "rt-ward-assignment-v2.web.app"
-  : "rt-ward-assignment-v2.firebaseapp.com";
+// Use the Firebase Hosting domain for Auth helpers on both hosting origins.
+// Keeping one authDomain avoids different OAuth handler origins between
+// Firebase Hosting and GitHub Pages, which can lose the popup's initial state
+// in browsers that partition or isolate storage.
+const authDomain = "rt-ward-assignment-v2.web.app";
 
 const firebaseConfig = Object.freeze({
   apiKey: "AIzaSyCk3KAet_A8t7U71p5matihULjrx2H6u78",
