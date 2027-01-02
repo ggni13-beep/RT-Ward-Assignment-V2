@@ -218,7 +218,8 @@ service cloud.firestore {
     }
 
     match /roundExceptions/{exceptionId} {
-      allow read: if isAdmin();
+      // Schedule exception fields mirror public schedule details; no staff-private data is stored here.
+      allow read: if true;
       allow create, update: if isAdmin() &&
         request.resource.data.keys().hasOnly([
           'schedule_id','area_id','date','action','physician',
@@ -231,7 +232,7 @@ service cloud.firestore {
         request.resource.data.schedule_id is string &&
         request.resource.data.area_id is string &&
         validDate(request.resource.data.date) &&
-        request.resource.data.action in ['override','cancel','extra'] &&
+        request.resource.data.action in ['override','cancel','extra','restore'] &&
         request.resource.data.physician is string &&
         request.resource.data.physician.size() <= 60 &&
         (request.resource.data.planned_time == '' ||
