@@ -28,9 +28,16 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
+// Use Firebase Hosting's own origin for Auth helpers when served from web.app.
+// Keep the existing firebaseapp.com auth domain on GitHub Pages as a fallback.
+const currentHost = globalThis.location?.hostname?.toLowerCase() || "";
+const authDomain = currentHost === "rt-ward-assignment-v2.web.app"
+  ? "rt-ward-assignment-v2.web.app"
+  : "rt-ward-assignment-v2.firebaseapp.com";
+
 const firebaseConfig = Object.freeze({
   apiKey: "AIzaSyCk3KAet_A8t7U71p5matihULjrx2H6u78",
-  authDomain: "rt-ward-assignment-v2.firebaseapp.com",
+  authDomain,
   projectId: "rt-ward-assignment-v2",
   storageBucket: "rt-ward-assignment-v2.firebasestorage.app",
   messagingSenderId: "889607150284",
