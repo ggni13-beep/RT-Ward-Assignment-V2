@@ -11,5 +11,40 @@
       "enabled": false
     },
     "singleProjectMode": true
+  },
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "**/.github/**",
+      "**/tests/**",
+      "**/*.md",
+      "firestore.rules.v2.draft",
+      "package.json",
+      "package-lock.json",
+      "floor-migration-preflight.html"
+    ],
+    "headers": [
+      {
+        "source": "/firebase-adapter.js",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/firebase-adapter-validation.js",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          }
+        ]
+      }
+    ]
   }
 }
