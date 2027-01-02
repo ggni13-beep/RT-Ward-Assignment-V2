@@ -310,3 +310,37 @@ test("optional created_at and updated_at fields require Firestore timestamps", a
     ...base, updated_at: 1798761600
   }));
 });
+
+test("admin can create a one-time round cancellation exception without changing the schedule", async () => {
+  const db = adminDb();
+  await assertSucceeds(setDoc(doc(db, "roundExceptions/pause-w1-20270104"), {
+    schedule_id: "schedule-w1-monday",
+    area_id: "w1",
+    date: "2027-01-04",
+    action: "cancel",
+    physician: "Test physician",
+    planned_time: "10:30",
+    note: "暫停查房一次",
+    updated_by: adminUid
+  }));
+  await assertFails(setDoc(doc(regularDb(), "roundExceptions/unauthorized"), {
+    schedule_id: "schedule-w1-monday",
+    area_id: "w1",
+    date: "2027-01-04",
+    action: "cancel",
+    physician: "Test physician",
+    planned_time: "10:30",
+    note: "暫停查房一次",
+    updated_by: regularUid
+  }));
+  await assertFails(setDoc(doc(db, "roundExceptions/invalid-date"), {
+    schedule_id: "schedule-w1-monday",
+    area_id: "w1",
+    date: "2027-02-30",
+    action: "cancel",
+    physician: "Test physician",
+    planned_time: "10:30",
+    note: "暫停查房一次",
+    updated_by: adminUid
+  }));
+});
