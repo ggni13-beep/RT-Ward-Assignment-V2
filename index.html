@@ -161,6 +161,6 @@ RTWardFirebase.onAuthStateChanged(async user=>{
   catch(error){console.warn("公開支援紀錄補齊未完成：",error)}
  }
  await loadData();
- if(backfilled>0)status("已補齊 "+backfilled+" 筆舊有公開支援紀錄；非管理者現在可讀取支援卡片。");
+ if(backfilled>0)status("已同步 "+backfilled+" 筆公開跨區支援紀錄；非管理者可讀取啟用中的支援卡片。");
 });
 </script></body></html>
