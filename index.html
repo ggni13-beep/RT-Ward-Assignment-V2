@@ -195,7 +195,19 @@ document.querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{
  document.querySelectorAll("main>section.panel").forEach(s=>s.classList.add("hidden"));
  target.classList.remove("hidden");
 });
-$("loginButton").onclick=async()=>{try{await RTWardFirebase.signIn()}catch(e){status("登入失敗："+(e.message||e),true)}};
+$("loginButton").onclick=async()=>{
+ // Google OAuth popups are not reliable inside LINE's Android in-app browser.
+ // Keep public viewing in LINE, but open the same Firebase Hosting app in Chrome
+ // only when a user explicitly starts the admin sign-in flow.
+ const ua=navigator.userAgent||"";
+ const isLineAndroid=/Android/i.test(ua)&&/Line\//i.test(ua);
+ if(isLineAndroid){
+  status("正在開啟 Chrome 進行 Google 管理者登入……");
+  window.location.href="intent://rt-ward-assignment-v2.web.app/#Intent;scheme=https;package=com.android.chrome;end";
+  return;
+ }
+ try{await RTWardFirebase.signIn()}catch(e){status("登入失敗："+(e.message||e),true)}
+};
 $("logoutButton").onclick=async()=>{try{await RTWardFirebase.signOut()}catch(e){status("登出失敗："+(e.message||e),true)}};
 $("refreshButton").onclick=loadData;
 $("initializeAreasButton").hidden=true;
