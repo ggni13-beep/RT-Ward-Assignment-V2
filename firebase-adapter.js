@@ -121,6 +121,20 @@ function mapSchedule(docSnap) {
   };
 }
 
+function mapRoundException(docSnap) {
+  const data = docSnap.data();
+  return {
+    id: docSnap.id,
+    scheduleId: data.schedule_id || "",
+    area: data.area_id || "",
+    date: data.date || "",
+    action: data.action || "",
+    doctor: data.physician || "",
+    time: data.planned_time || "",
+    note: data.note || ""
+  };
+}
+
 function mapSupportRequest(docSnap) {
   const data = docSnap.data();
   return {
@@ -286,6 +300,15 @@ export const RTWardFirebase = Object.freeze({
       .sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
   },
 
+  async getRoundExceptions({ fromDate = null } = {}) {
+    if (!this.isAdmin()) throw new Error("查房例外紀錄僅限管理者讀取。");
+    const source = collection(db, "roundExceptions");
+    const snapshot = await getDocs(source);
+    return snapshot.docs.map(mapRoundException)
+      .filter(item => !fromDate || item.date >= fromDate)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  },
+
   async getSupportRequests({ date = null } = {}) {
     if (!this.isAdmin()) throw new Error("支援需求明細僅限管理者讀取。");
     const base = collection(db, "supportRequests");
@@ -333,6 +356,26 @@ export const RTWardFirebase = Object.freeze({
     if (!fields.area_id || !fields.floor_label || fields.floor_label.length > 40 ||
         !Number.isFinite(fields.sort_order) || fields.sort_order < 0) throw new Error("樓層區域、名稱或排序值不符合規格。");
     return saveWithAudit("floors", id, fields, id ? "update" : "create");
+  },
+
+  async saveRoundException({ id = null, exception }) {
+    if (!exception || typeof exception !== "object") throw new TypeError("exception 必須是物件");
+    const fields = {
+      schedule_id: String(exception.schedule_id || ""),
+      area_id: String(exception.area_id || ""),
+      date: String(exception.date || ""),
+      action: exception.action || "cancel",
+      physician: String(exception.physician || "").trim(),
+      planned_time: String(exception.planned_time || ""),
+      note: String(exception.note || "暫停查房一次")
+    };
+    if (!fields.schedule_id || !fields.area_id || !isValidDate(fields.date) ||
+        fields.action !== "cancel" || fields.physician.length > 60 ||
+        (fields.planned_time !== "" && !isValidTime(fields.planned_time)) ||
+        fields.note.length > 300) {
+      throw new Error("單次查房例外資料不符合規格。");
+    }
+    return saveWithAudit("roundExceptions", id, fields, id ? "update" : "create");
   },
 
   async saveRoundSchedule({ id = null, schedule }) {
