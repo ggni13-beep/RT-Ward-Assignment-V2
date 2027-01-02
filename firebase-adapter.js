@@ -116,6 +116,7 @@ function mapSchedule(docSnap) {
     active: data.active !== false,
     startDate: data.start_date || "",
     endDate: data.end_date || null,
+    skipDate: data.skip_date || null,
     interval: Number(data.interval) || 1
   };
 }
@@ -345,7 +346,8 @@ export const RTWardFirebase = Object.freeze({
       end_date: schedule.end_date || null,
       physician: String(schedule.physician || "").trim(),
       planned_time: String(schedule.planned_time || ""),
-      active: schedule.active === true
+      active: schedule.active === true,
+      skip_date: schedule.skip_date || null
     };
     if (!fields.area_id || !Number.isInteger(fields.weekday) || fields.weekday < 1 || fields.weekday > 7) {
       throw new Error("查房區域及星期設定不正確。");
