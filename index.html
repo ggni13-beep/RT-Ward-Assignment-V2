@@ -170,7 +170,8 @@ $("addRound").onclick=async()=>{
    if(!primary)throw new Error(matches.length>1?"此區域及醫師有多筆查房排程，請先選擇正確星期。":"找不到此區域及醫師的既有查房排程；請先設定原定時間。");
    const interval=primary.interval||1;
    const skipDate=nextRoundOccurrence(primary.day,primary.cycle,primary.startDate,interval);
-   const existingException=db.roundExceptions.find(x=>x.scheduleId===primary.id&&x.date===skipDate);\n   await RTWardFirebase.saveRoundException({id:existingException?.id||null,exception:{schedule_id:primary.id,area_id:primary.area,date:skipDate,action:"cancel",physician:primary.doctor,planned_time:primary.time,note:"暫停查房一次"}});
+   const existingException=db.roundExceptions.find(x=>x.scheduleId===primary.id&&x.date===skipDate);
+   await RTWardFirebase.saveRoundException({id:existingException?.id||null,exception:{schedule_id:primary.id,area_id:primary.area,date:skipDate,action:"cancel",physician:primary.doctor,planned_time:primary.time,note:"暫停查房一次"}});
    $("roundTime").value="";$("roundTime").classList.remove("round-time-input-pause");await loadData();syncRoundForm();
    status("已暫停 "+skipDate+" 這一次查房；原排程保留，下一次依原時間恢復。");return;
   }
