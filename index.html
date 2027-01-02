@@ -81,16 +81,27 @@ async function loadData(){
  status("正在讀取 Firebase 正式資料……");
  try{
   const isAdmin=RTWardFirebase.isAdmin();
-  const [areas,floors,rounds,roundExceptions]=await Promise.all([
-   RTWardFirebase.getAreas({includeInactive:isAdmin}),RTWardFirebase.getFloors({includeInactive:isAdmin}),
-   RTWardFirebase.getRoundSchedules({includeInactive:isAdmin}),RTWardFirebase.getRoundExceptions({fromDate:today()})
+  // Core configuration must remain available even if the optional one-time
+  // round-exception collection has not yet been granted read access in Firestore.
+  const [areas,floors,rounds]=await Promise.all([
+   RTWardFirebase.getAreas({includeInactive:isAdmin}),
+   RTWardFirebase.getFloors({includeInactive:isAdmin}),
+   RTWardFirebase.getRoundSchedules({includeInactive:isAdmin})
   ]);
+  let roundExceptions=[];
+  let exceptionReadWarning="";
+  try{
+   roundExceptions=await RTWardFirebase.getRoundExceptions({fromDate:today()});
+  }catch(exceptionError){
+   exceptionReadWarning="；單次暫停查房紀錄暫時無法讀取（Firestore Rules 尚待同步）";
+   console.warn("Round exception read unavailable; core configuration remains loaded.",exceptionError);
+  }
   // Admins read private details; public visitors read the display-safe projection.
   // Bulk reconciliation is deliberately not run on every page load.
   const supports=isAdmin?await RTWardFirebase.getSupportRequests():await RTWardFirebase.getPublicSupportStatus();
   db.areas=areas.map(a=>({...a,floors:floors.filter(f=>f.areaId===a.id&&f.active).map(f=>f.label).length?floors.filter(f=>f.areaId===a.id&&f.active).map(f=>f.label):a.floors}));
   db.floors=floors;db.rounds=rounds;db.roundExceptions=roundExceptions;db.supports=supports;render();
-  status("讀取完成："+areas.filter(a=>a.active).length+" 個啟用區域、"+floors.filter(f=>f.active).length+" 個啟用樓層、"+rounds.filter(x=>x.active).length+" 筆查房排程、"+supports.length+" 筆支援紀錄。");
+  status("讀取完成："+areas.filter(a=>a.active).length+" 個啟用區域、"+floors.filter(f=>f.active).length+" 個啟用樓層、"+rounds.filter(x=>x.active).length+" 筆查房排程、"+supports.length+" 筆支援紀錄。"+exceptionReadWarning,Boolean(exceptionReadWarning));
  }catch(e){status("Firebase 讀取失敗："+(e.message||e),true)}
 }
 function render(){
