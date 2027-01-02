@@ -344,3 +344,18 @@ test("admin can create a one-time round cancellation exception without changing 
     updated_by: adminUid
   }));
 });
+
+test("public users can read schedule exception status but cannot create or modify it", async () => {
+  const publicDb = env.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(publicDb, "roundExceptions/pause-w1-20270104")));
+  await assertFails(setDoc(doc(publicDb, "roundExceptions/public-write"), {
+    schedule_id: "schedule-w1-monday",
+    area_id: "w1",
+    date: "2027-01-04",
+    action: "cancel",
+    physician: "Test physician",
+    planned_time: "10:30",
+    note: "暫停查房一次",
+    updated_by: "anonymous"
+  }));
+});
